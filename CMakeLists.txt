@@ -16,7 +16,34 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 # Add source to this project's executable.
-add_executable (sx-world-sphere "sx-world-sphere.cpp" "sx-world-sphere.h" "window_main.cpp" "window_main.h" "widget_globe.h" "widget_globe.cpp" "globeview.h" "globeview.cpp" "sx-textures.h" "sx-textures.cpp" "globe_camera.h" "globe_camera.cpp" "earth_renderer.cpp" "earth_renderer.h" "render_context.h")
+add_executable (sx-world-sphere 
+  "sx-world-sphere.cpp" 
+  "sx-world-sphere.h" 
+
+  "window_main.cpp" 
+  "window_main.h"   
+
+  "render/globeview.h" 
+  "render/globeview.cpp" 
+  "render/sx-textures.h" 
+  "render/sx-textures.cpp" 
+  "render/globe_camera.h" 
+  "render/globe_camera.cpp" 
+  "render/earth_renderer.cpp" 
+  "render/earth_renderer.h" 
+  "render/render_context.h" 
+
+  "ui/flight_plan_dock.h"
+  "ui/flight_plan_dock.cpp"
+  "ui/debug_controls_dock.h"
+  "ui/debug_controls_dock.cpp"
+  "ui/search_dock.h"
+  "ui/search_dock.cpp"
+  "ui/feature_details_dock.h"
+  "ui/feature_details_dock.cpp"
+
+  "theme/qdarkstyle/darkstyle.qrc"
+)
 
 # Copy textures folder next to the built executable
 add_custom_command(TARGET sx-world-sphere POST_BUILD
@@ -26,6 +53,8 @@ add_custom_command(TARGET sx-world-sphere POST_BUILD
 )
 
 file(COPY shaders DESTINATION ${CMAKE_BINARY_DIR})
+
+
 
 if (CMAKE_VERSION VERSION_GREATER 3.12)
   set_property(TARGET sx-world-sphere PROPERTY CXX_STANDARD 20)

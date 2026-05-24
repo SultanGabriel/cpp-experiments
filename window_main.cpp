@@ -1,101 +1,141 @@
 #include "window_main.h"
-//#include "widget_globe.h"
-#include "globeview.h"
 
-// Standard dockable widget
+#include "render/globeview.h"
+
+#include "ui/debug_controls_dock.h"
+#include "ui/feature_details_dock.h"
+#include "ui/flight_plan_dock.h"
+#include "ui/search_dock.h"
+
+#include <QDebug>
 #include <QDockWidget>
-#include <QTextEdit>
-#include <QListWidget>
-#include <QPushButton>
-#include <QLabel>
-#include <QSlider>
-#include <QVBoxLayout>
-#include <QGroupBox>
 
-#include "sx-textures.h"
+MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+  setupCentralGlobe();
+  setupDocks();
+  bindUiSignals();
 
-MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent)
-{
-    // -----------------------
-    // Centrul: globul
-	auto* globe = new GlobeView(this);
-	setCentralWidget(globe);
+  setWindowTitle("SX World Sphere");
+}
+MainWindow::~MainWindow() = default;
 
-    // -----------------------
-    // Sidebar stanga (ex: search/filter)
-    auto* dockLeft = new QDockWidget(tr("Search / Filter"), this);
-    auto* listWidget = new QListWidget();
-    listWidget->addItem("Exemplu Aeroport");
-    dockLeft->setWidget(listWidget);
-    dockLeft->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable);
-    addDockWidget(Qt::LeftDockWidgetArea, dockLeft);
-
-    // -----------------------
-    // Sidebar dreapta (ex: detalii sau toggle bar)
-auto* dockRight = new QDockWidget(tr("Render Controls"), this);
-
-auto* panel = new QWidget();
-auto* layout = new QVBoxLayout(panel);
-
-// Sun angle slider
-auto* sunLabel = new QLabel("Sun angle / day-night");
-auto* sunSlider = new QSlider(Qt::Horizontal);
-sunSlider->setRange(0, 360);
-sunSlider->setValue(0);
-
-// Night strength slider
-auto* nightLabel = new QLabel("Night lights strength");
-auto* nightSlider = new QSlider(Qt::Horizontal);
-nightSlider->setRange(0, 100);
-nightSlider->setValue(56); // 56 / 20 = 2.8
-
-// Twilight softness slider
-auto* twilightLabel = new QLabel("Twilight softness");
-auto* twilightSlider = new QSlider(Qt::Horizontal);
-twilightSlider->setRange(1, 100);
-twilightSlider->setValue(36); // 36 / 200 = 0.18
-
-layout->addWidget(sunLabel);
-layout->addWidget(sunSlider);
-
-layout->addSpacing(12);
-
-layout->addWidget(nightLabel);
-layout->addWidget(nightSlider);
-
-layout->addSpacing(12);
-
-layout->addWidget(twilightLabel);
-layout->addWidget(twilightSlider);
-
-layout->addStretch();
-
-connect(sunSlider, &QSlider::valueChanged,
-        globe, &GlobeView::setSunAngleDegrees);
-
-connect(nightSlider, &QSlider::valueChanged,
-        globe, &GlobeView::setNightStrength);
-
-connect(twilightSlider, &QSlider::valueChanged,
-        globe, &GlobeView::setTwilightSoftness);
-
-dockRight->setWidget(panel);
-dockRight->setFeatures(QDockWidget::AllDockWidgetFeatures);
-addDockWidget(Qt::RightDockWidgetArea, dockRight);
-
-    // -----------------------
-    // Jos info/status/query log
-    auto* dockBottom = new QDockWidget(tr("Log / Status"), this);
-    auto* txtBottom = new QTextEdit;
-    txtBottom->setPlainText("Aici scrii loguri, status app, etc.");
-    dockBottom->setWidget(txtBottom);
-    dockBottom->setFeatures(QDockWidget::AllDockWidgetFeatures);
-    addDockWidget(Qt::BottomDockWidgetArea, dockBottom);
-
-    // -----------------------
-    // Poți să ascunzi/"dock"/"undock" orice parte cu X-ul din colț sau programatic cu close()/show().
-    // Poți crea multe QDockWidget, să le clonezi/tab-uiesti etc.
+void MainWindow::setupCentralGlobe() {
+  m_globe = new GlobeView(this);
+  setCentralWidget(m_globe);
 }
 
-MainWindow::~MainWindow() {}
+void MainWindow::setupDocks() {
+  // Left: Flight plan
+  auto *flightPlanDockWidget = new QDockWidget(tr("Flight Plan"), this);
+  m_flightPlanDock = new FlightPlanDock(flightPlanDockWidget);
+  flightPlanDockWidget->setWidget(m_flightPlanDock);
+  flightPlanDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  addDockWidget(Qt::LeftDockWidgetArea, flightPlanDockWidget);
+
+  // Right: Debug/render controls
+  auto *debugDockWidget = new QDockWidget(tr("Debug Controls"), this);
+  m_debugControlsDock = new DebugControlsDock(debugDockWidget);
+  debugDockWidget->setWidget(m_debugControlsDock);
+  debugDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  addDockWidget(Qt::RightDockWidgetArea, debugDockWidget);
+
+  // Right: Search, tabbed with Debug Controls
+  auto *searchDockWidget = new QDockWidget(tr("Search"), this);
+  m_searchDock = new SearchDock(searchDockWidget);
+  searchDockWidget->setWidget(m_searchDock);
+  searchDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  addDockWidget(Qt::RightDockWidgetArea, searchDockWidget);
+
+  tabifyDockWidget(debugDockWidget, searchDockWidget);
+  debugDockWidget->raise();
+
+  // Bottom or right: Feature details
+  auto *detailsDockWidget = new QDockWidget(tr("Feature Details"), this);
+  m_featureDetailsDock = new FeatureDetailsDock(detailsDockWidget);
+  detailsDockWidget->setWidget(m_featureDetailsDock);
+  detailsDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  addDockWidget(Qt::BottomDockWidgetArea, detailsDockWidget);
+}
+
+void MainWindow::bindUiSignals() {
+  // Render/debug controls -> GlobeView
+  connect(m_debugControlsDock, &DebugControlsDock::sunAngleChanged, m_globe,
+          &GlobeView::setSunAngleDegrees);
+
+  connect(m_debugControlsDock, &DebugControlsDock::nightStrengthChanged,
+          m_globe, &GlobeView::setNightStrength);
+
+  connect(m_debugControlsDock, &DebugControlsDock::twilightSoftnessChanged,
+          m_globe, &GlobeView::setTwilightSoftness);
+
+  // Layer toggles: for now debug only.
+  // Later these go into LayerManager.
+  connect(m_debugControlsDock, &DebugControlsDock::airportsVisibleChanged, this,
+          [](bool visible) { qDebug() << "Airports visible:" << visible; });
+
+  connect(m_debugControlsDock, &DebugControlsDock::waypointsVisibleChanged,
+          this,
+          [](bool visible) { qDebug() << "Waypoints visible:" << visible; });
+
+  connect(m_debugControlsDock, &DebugControlsDock::vorsVisibleChanged, this,
+          [](bool visible) { qDebug() << "VORs visible:" << visible; });
+
+  connect(m_debugControlsDock, &DebugControlsDock::ndbsVisibleChanged, this,
+          [](bool visible) { qDebug() << "NDBs visible:" << visible; });
+
+  connect(m_debugControlsDock, &DebugControlsDock::runwaysVisibleChanged, this,
+          [](bool visible) { qDebug() << "Runways visible:" << visible; });
+
+  // Search: for now mock behavior.
+  // Later this calls LnmQueryService.
+  connect(m_searchDock, &SearchDock::searchRequested, this,
+          [this](const QString &text, bool airports, bool waypoints, bool vors,
+                 bool ndbs) {
+            qDebug() << "Search requested:" << text << "airports=" << airports
+                     << "waypoints=" << waypoints << "vors=" << vors
+                     << "ndbs=" << ndbs;
+
+            m_searchDock->clearResults();
+
+            if (text.trimmed().isEmpty()) {
+              m_searchDock->setStatusText("Enter a search query.");
+              return;
+            }
+
+            // Mock results for now.
+            m_searchDock->addResult("AIRPORT EDDF - Frankfurt Main",
+                                    QVariant("airport:EDDF"));
+            m_searchDock->addResult("VOR FFM - Frankfurt", QVariant("vor:FFM"));
+            m_searchDock->addResult("WPT SOBRA", QVariant("waypoint:SOBRA"));
+
+            m_searchDock->setStatusText(
+                "Mock search results shown. DB binding comes next.");
+          });
+
+  connect(m_searchDock, &SearchDock::resultSelected, this,
+          [this](const QVariant &payload) {
+            const QString value = payload.toString();
+
+            qDebug() << "Search result selected:" << value;
+
+            m_featureDetailsDock->setTitleText("Selected Feature");
+            m_featureDetailsDock->setDetailsText(
+                "Payload: " + value +
+                "\n\n"
+                "Later this will load full airport/navaid/waypoint details.");
+          });
+
+  // Flight plan: for now mock behavior.
+  // Later this goes into RouteParser / FlightPlanService.
+  connect(
+      m_flightPlanDock, &FlightPlanDock::routeTextSubmitted, this,
+      [this](const QString &routeText) {
+        qDebug() << "Route submitted:" << routeText;
+
+        m_featureDetailsDock->setTitleText("Route Submitted");
+        m_featureDetailsDock->setDetailsText(
+            "Route string:\n" + routeText +
+            "\n\n"
+            "Later this will parse DCT, airways, fixes, SID/STAR/approach.");
+      });
+}
