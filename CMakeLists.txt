@@ -16,12 +16,12 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 # Add source to this project's executable.
-add_executable (sx-world-sphere "sx-world-sphere.cpp" "sx-world-sphere.h" "window_main.cpp" "window_main.h" "widget_globe.h" "widget_globe.cpp" "globeview.h" "globeview.cpp" "sx-textures.h" "sx-textures.cpp")
+add_executable (sx-world-sphere "sx-world-sphere.cpp" "sx-world-sphere.h" "window_main.cpp" "window_main.h" "widget_globe.h" "widget_globe.cpp" "globeview.h" "globeview.cpp" "sx-textures.h" "sx-textures.cpp" "globe_camera.h" "globe_camera.cpp" "earth_renderer.cpp" "earth_renderer.h" "render_context.h")
 
 # Copy textures folder next to the built executable
 add_custom_command(TARGET sx-world-sphere POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/textures"
+        "${CMAKE_SOURCE_DIR}/data/textures"
         "$<TARGET_FILE_DIR:sx-world-sphere>/textures"
 )
 
