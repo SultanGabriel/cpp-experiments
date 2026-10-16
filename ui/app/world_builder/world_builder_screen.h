@@ -1,11 +1,12 @@
 #pragma once
 
-#include "../template_page.h"
-
 #include "database/world_builder_service.h"
+#include "ui/components/pane_workspace.h"
+#include "world_builder_state.h"
 
 #include <QHash>
 #include <QSet>
+#include <QMainWindow>
 
 class QLabel;
 class QLineEdit;
@@ -21,9 +22,10 @@ class QStandardItemModel;
 class QSortFilterProxyModel;
 class QTabWidget;
 class QScrollArea;
-class QSplitter;
+class WorldBuilderCommoditiesPanel;
+class WorldBuilderImportListPanel;
 
-class WorldBuilderPage : public TemplatePage {
+class WorldBuilderPage : public QMainWindow {
     Q_OBJECT
 
 public:
@@ -56,9 +58,6 @@ private:
     void refreshImportListFromSelection();
     void applyImportList();
     void saveImportListToFile();
-    void filterTable(QTableWidget* table, const QString& text) const;
-    QVector<WorldCommodityDefinition> commodityDefinitionsFromTable(QString* error = nullptr) const;
-    void resetCommodityTable();
     void loadWorldProfilePage(int page);
     void searchWorldProfiles();
     void clearWorldProfileFilters();
@@ -82,9 +81,8 @@ private:
     QTableView* m_previewTable = nullptr;
     QStandardItemModel* m_airportModel = nullptr;
     QSortFilterProxyModel* m_airportProxy = nullptr;
-    QPlainTextEdit* m_importListEdit = nullptr;
-    QLabel* m_importListStatus = nullptr;
-    QTableWidget* m_commodityTable = nullptr;
+    WorldBuilderImportListPanel* m_importListPanel = nullptr;
+    WorldBuilderCommoditiesPanel* m_commoditiesPanel = nullptr;
     QLineEdit* m_airportFilter = nullptr;
     QLineEdit* m_identFilter = nullptr;
     QLineEdit* m_icaoFilter = nullptr;
@@ -95,9 +93,9 @@ private:
     QSpinBox* m_minApproaches = nullptr;
     QSpinBox* m_airportPageSize = nullptr;
     QCheckBox* m_onlySelectedAirports = nullptr;
-    QLineEdit* m_commodityFilter = nullptr;
     QPlainTextEdit* m_log = nullptr;
     QTabWidget* m_tabs = nullptr;
+    PaneWorkspace* m_profileWorkspace = nullptr;
     QLineEdit* m_profileWorldPath = nullptr;
     QLineEdit* m_profileSearch = nullptr;
     QComboBox* m_profileRoleFilter = nullptr;
@@ -133,9 +131,7 @@ private:
     QPushButton* m_nextAirportPage = nullptr;
     QLabel* m_airportPageStatus = nullptr;
 
-    QSet<int> m_selectedAirportIds;
-    QHash<int, QString> m_airportIdentById;
-    bool m_sourceReady = false;
+    WorldBuilderState m_state;
     int m_airportPage = 0;
     int m_totalAirportCount = 0;
     int m_sortColumn = 1;
@@ -150,3 +146,5 @@ private:
 
     WorldBuilderService m_builder;
 };
+
+using WorldBuilderScreen = WorldBuilderPage;

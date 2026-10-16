@@ -30,6 +30,16 @@ static void applyDarkStyle(QApplication& app)
     app.setStyleSheet(QString::fromUtf8(file.readAll()));
 
     qDebug("Sucessfully loaded stylesheet!");
+
+    QFile semanticStyle(":/sx-world-sphere/application.qss");
+    if (semanticStyle.open(QFile::ReadOnly | QFile::Text)) {
+        app.setStyleSheet(app.styleSheet()
+                          + QString::fromUtf8(semanticStyle.readAll()));
+    } else {
+        qWarning() << "Could not open application stylesheet:"
+                   << semanticStyle.fileName()
+                   << semanticStyle.errorString();
+    }
 }
 
 int main(int argc, char* argv[]) {

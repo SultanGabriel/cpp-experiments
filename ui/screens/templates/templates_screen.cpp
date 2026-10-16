@@ -9,7 +9,6 @@
 #include "ui/screens/templates/pages/player_company_creation_page.h"
 #include "ui/screens/templates/pages/search_details_page.h"
 #include "ui/screens/templates/pages/settings_page.h"
-#include "ui/screens/templates/pages/world_builder_page.h"
 #include "ui/screens/templates/template_page.h"
 
 #include <QFrame>
@@ -49,8 +48,6 @@ constexpr TemplateDescription templateDescriptions[] = {
      "The same data compared as tables, cards, trees, and more."},
     {"09 / save creation", "Pilot and company setup",
      "A complete mocked creation wizard with an optional company stage."},
-    {"10 / world authoring", "World database builder",
-     "Preview LNM data, edit game definitions, and generate a separate world.db."}
 };
 
 } // namespace
@@ -74,8 +71,7 @@ TemplatesScreen::TemplatesScreen(QWidget* parent)
         new SettingsPage(m_templateStack),
         new PanelLabPage(m_templateStack),
         new DataGalleryPage(m_templateStack),
-        new PlayerCompanyCreationPage(m_templateStack),
-        new WorldBuilderPage(m_templateStack)
+        new PlayerCompanyCreationPage(m_templateStack)
     };
 
     for (int i = 0; i < m_pages.size(); ++i) {
@@ -198,7 +194,7 @@ QWidget* TemplatesScreen::makeGalleryPage()
         layout->addWidget(block);
     };
 
-    addStat(stats, "10", "reference pages");
+    addStat(stats, "09", "reference pages");
     addStat(stats, "03", "library sections");
     addStat(stats, "∞", "ways to combine them");
 
@@ -277,7 +273,7 @@ QWidget* TemplatesScreen::makeGalleryPage()
 
     addSection("Foundations", "Start with the basic building blocks", 0, 4);
     addSection("Product surfaces", "Patterns for everyday application work", 4, 4);
-    addSection("Authoring & saves", "The more complete workflows", 8, 2);
+    addSection("Authoring & saves", "The more complete workflows", 8, 1);
 
     contentLayout->addStretch();
     scroll->setWidget(content);

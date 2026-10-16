@@ -10,6 +10,7 @@ public:
 
 signals:
     void startRequested();
+    void worldBuilderRequested();
     void templatesRequested();
     void debugRequested();
 };

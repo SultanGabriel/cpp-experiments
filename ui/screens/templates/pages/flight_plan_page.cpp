@@ -1,6 +1,6 @@
 #include "flight_plan_page.h"
 
-#include "../template_helpers.h"
+#include "ui/components/widget_helpers.h"
 
 #include <QAbstractItemView>
 #include <QHBoxLayout>

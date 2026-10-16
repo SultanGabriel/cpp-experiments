@@ -40,22 +40,30 @@ MainMenuScreen::MainMenuScreen(QWidget* parent)
         this);
 
     auto* templatesCard = new NavigationCard(
-        "02 / reference",
+        "03 / reference",
         "Templates & examples",
         "Explore layouts for data, panels, workflows, dashboards, and future application screens.",
         "Browse templates",
         this);
 
     auto* debugCard = new NavigationCard(
-        "03 / development",
+        "04 / development",
         "Debug workspace",
         "Open the existing globe, renderer controls, database overlays, search, and flight-plan tools.",
         "Open debug",
         this);
 
+    auto* worldBuilderCard = new NavigationCard(
+        "02 / authoring",
+        "World Builder",
+        "Create and curate the canonical world database from Little Navmap data and game-owned definitions.",
+        "Open world builder",
+        this);
+
     cards->addWidget(startCard, 0, 0);
-    cards->addWidget(templatesCard, 0, 1);
-    cards->addWidget(debugCard, 1, 0, 1, 2);
+    cards->addWidget(worldBuilderCard, 0, 1);
+    cards->addWidget(templatesCard, 1, 0);
+    cards->addWidget(debugCard, 1, 1);
 
     root->addWidget(eyebrow);
     root->addWidget(title);
@@ -65,6 +73,8 @@ MainMenuScreen::MainMenuScreen(QWidget* parent)
 
     connect(startCard, &NavigationCard::activated,
             this, &MainMenuScreen::startRequested);
+    connect(worldBuilderCard, &NavigationCard::activated,
+            this, &MainMenuScreen::worldBuilderRequested);
     connect(templatesCard, &NavigationCard::activated,
             this, &MainMenuScreen::templatesRequested);
     connect(debugCard, &NavigationCard::activated,

@@ -52,6 +52,10 @@ add_executable (sx-world-sphere
   "ui/components/candlestick_chart.cpp"
   "ui/components/volume_chart.h"
   "ui/components/volume_chart.cpp"
+  "ui/components/pane_workspace.h"
+  "ui/components/pane_workspace.cpp"
+  "ui/components/widget_helpers.h"
+  "ui/components/widget_helpers.cpp"
 
   "ui/app/main_menu_screen.h"
   "ui/app/main_menu_screen.cpp"
@@ -62,8 +66,6 @@ add_executable (sx-world-sphere
   "ui/screens/templates/templates_screen.cpp"
   "ui/screens/templates/template_page.h"
   "ui/screens/templates/template_page.cpp"
-  "ui/screens/templates/template_helpers.h"
-  "ui/screens/templates/template_helpers.cpp"
   "ui/screens/templates/pages/empty_workspace_page.h"
   "ui/screens/templates/pages/empty_workspace_page.cpp"
   "ui/screens/templates/pages/search_details_page.h"
@@ -82,8 +84,17 @@ add_executable (sx-world-sphere
   "ui/screens/templates/pages/data_gallery_page.cpp"
   "ui/screens/templates/pages/player_company_creation_page.h"
   "ui/screens/templates/pages/player_company_creation_page.cpp"
-  "ui/screens/templates/pages/world_builder_page.h"
-  "ui/screens/templates/pages/world_builder_page.cpp"
+  "ui/app/world_builder/world_builder_screen.h"
+  "ui/app/world_builder/world_builder_screen.cpp"
+  "ui/app/world_builder/world_builder_import_list_panel.h"
+  "ui/app/world_builder/world_builder_import_list_panel.cpp"
+  "ui/app/world_builder/world_builder_commodities_panel.h"
+  "ui/app/world_builder/world_builder_commodities_panel.cpp"
+  "ui/app/world_builder/world_builder_market_profiles_panel.h"
+  "ui/app/world_builder/world_builder_market_profiles_panel.cpp"
+  "ui/app/world_builder/world_builder_recipes_panel.h"
+  "ui/app/world_builder/world_builder_recipes_panel.cpp"
+  "ui/app/world_builder/world_builder_state.h"
   "ui/screens/debug/debug_screen.h"
   "ui/screens/debug/debug_screen.cpp"
 
@@ -103,6 +114,7 @@ add_executable (sx-world-sphere
   "domain/runway.h"
 
   "theme/qdarkstyle/darkstyle.qrc"
+  "theme/application.qrc"
    "render/overlay_types.h")
 
 target_include_directories(sx-world-sphere PRIVATE

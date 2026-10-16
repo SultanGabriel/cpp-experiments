@@ -1,6 +1,6 @@
 #include "player_company_creation_page.h"
 
-#include "../template_helpers.h"
+#include "ui/components/widget_helpers.h"
 
 #include <QButtonGroup>
 #include <QComboBox>

@@ -1,6 +1,6 @@
 #include "panel_lab_page.h"
 
-#include "../template_helpers.h"
+#include "ui/components/widget_helpers.h"
 
 #include <QDockWidget>
 #include <QFormLayout>

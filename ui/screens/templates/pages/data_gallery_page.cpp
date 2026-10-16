@@ -2,7 +2,7 @@
 
 #include "ui/components/candlestick_chart.h"
 #include "ui/components/volume_chart.h"
-#include "../template_helpers.h"
+#include "ui/components/widget_helpers.h"
 
 #include <QCheckBox>
 #include <QComboBox>

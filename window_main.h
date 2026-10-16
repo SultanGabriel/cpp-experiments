@@ -7,6 +7,7 @@ class QToolBar;
 class MainMenuScreen;
 class StartScreen;
 class TemplatesScreen;
+class WorldBuilderPage;
 class DebugScreen;
 
 class MainWindow : public QMainWindow {
@@ -19,6 +20,7 @@ public:
 private slots:
     void showMenuScreen();
     void showStartScreen();
+    void showWorldBuilderScreen();
     void showTemplatesScreen();
     void showDebugScreen();
 
@@ -32,6 +34,7 @@ private:
 
     MainMenuScreen* m_menuScreen = nullptr;
     StartScreen* m_startScreen = nullptr;
+    WorldBuilderPage* m_worldBuilderScreen = nullptr;
     TemplatesScreen* m_templatesScreen = nullptr;
     DebugScreen* m_debugScreen = nullptr;
 };

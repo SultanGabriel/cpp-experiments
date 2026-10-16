@@ -1,0 +1,127 @@
+/* SX World Sphere semantic layer. Base controls come from QDarkStyle. */
+
+QLabel#pageEyebrow,
+QLabel#cardEyebrow,
+QLabel#templateRowMeta {
+    color: #70b8ff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QLabel#pageTitle {
+    color: #f2f5f8;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+QLabel#pageSubtitle,
+QLabel#mutedText,
+QLabel#cardDescription {
+    color: #a9b4c0;
+    font-size: 13px;
+}
+
+QLabel#cardTitle,
+QLabel#sectionTitle {
+    color: #f2f5f8;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QLabel#templateHeroTitle {
+    color: #f2f5f8;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+QLabel#templateStatValue,
+QLabel#metricValue {
+    color: #8ed0ff;
+    font-weight: 700;
+}
+
+QLabel#templateStatValue {
+    font-size: 20px;
+}
+
+QLabel#metricValue {
+    font-size: 24px;
+}
+
+QFrame#navigationCard,
+QFrame#examplePanel,
+QFrame#emptyState,
+QFrame#templateHero,
+QFrame#templateStat,
+QFrame#templateListRow,
+QFrame#wizardShell,
+QFrame#wizardRail {
+    background: #171d24;
+    border: 1px solid #2a3541;
+    border-radius: 8px;
+}
+
+QFrame#templateHero {
+    background: #172431;
+    border-color: #31536d;
+    border-radius: 10px;
+}
+
+QFrame#templateStat {
+    background: #1b2d3c;
+    border-color: #2b4b62;
+    min-width: 136px;
+}
+
+QFrame#templateListRow:hover,
+QFrame#navigationCard:hover {
+    background: #1b2530;
+    border-color: #4f9ddd;
+}
+
+QFrame#wizardRail {
+    background: #151b21;
+    border-right: 1px solid #2a3541;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+QLabel#wizardNote {
+    background: #1b2530;
+    color: #a9b4c0;
+    border: 1px solid #2a3541;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+QLabel#wizardPreviewText,
+QLabel#wizardStatus {
+    color: #8ed0ff;
+    font-size: 13px;
+}
+
+QTabWidget#worldBuilderTabs::pane {
+    border: 0;
+    padding: 0;
+}
+
+QToolBar#navigationBar,
+QToolBar#paneWorkspaceToolbar {
+    spacing: 6px;
+    padding: 3px 6px;
+}
+
+QLabel#paneWorkspaceTitle {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+QFrame#timelineRow {
+    border-bottom: 1px solid #29343f;
+}
+
+QTableWidget#exampleTable,
+QTableView#exampleTable,
+QTreeWidget {
+    gridline-color: #29343f;
+}

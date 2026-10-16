@@ -1,6 +1,6 @@
 #include "empty_workspace_page.h"
 
-#include "../template_helpers.h"
+#include "ui/components/widget_helpers.h"
 
 #include <QLabel>
 #include <QPushButton>

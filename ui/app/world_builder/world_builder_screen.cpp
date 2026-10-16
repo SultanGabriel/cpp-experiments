@@ -1,6 +1,12 @@
-#include "world_builder_page.h"
+#include "world_builder_screen.h"
 
-#include "../template_helpers.h"
+#include "world_builder_import_list_panel.h"
+#include "world_builder_commodities_panel.h"
+#include "world_builder_market_profiles_panel.h"
+#include "world_builder_recipes_panel.h"
+
+#include "ui/components/pane_workspace.h"
+#include "ui/components/widget_helpers.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -30,10 +36,10 @@
 #include <QMessageBox>
 #include <QSignalBlocker>
 #include <QSortFilterProxyModel>
+#include <QSizePolicy>
 #include <QSpinBox>
 #include <QScrollArea>
 #include <QStandardItemModel>
-#include <QSplitter>
 #include <QTabWidget>
 #include <QTableView>
 #include <QTableWidget>
@@ -350,9 +356,9 @@ QStandardItem* airportTextItem(const QString& value)
 QWidget* WorldBuilderPage::makeSetupTab()
 {
     auto* tab = new QWidget(this);
-    auto* workspace = new QHBoxLayout(tab);
-    workspace->setContentsMargins(0, 0, 0, 0);
-    workspace->setSpacing(14);
+    auto* layout = new QVBoxLayout(tab);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
 
     auto* settingsPanel = TemplateHelpers::makePanel(tab);
     settingsPanel->setMinimumWidth(330);
@@ -462,8 +468,16 @@ QWidget* WorldBuilderPage::makeSetupTab()
     summaryLayout->addWidget(logTitle);
     summaryLayout->addWidget(m_log, 1);
 
-    workspace->addWidget(settingsPanel);
-    workspace->addWidget(summaryPanel, 1);
+    auto* workspace = new PaneWorkspace(tab);
+    workspace->setWorkspaceTitle(
+        "World database setup",
+        "Configure the source, review the import pipeline, and generate world.db.");
+    workspace->addPane("setup_log", "Authoring pipeline", summaryPanel,
+                       Qt::NoDockWidgetArea, true, false, 420);
+    workspace->addPane("setup_configuration", "Build configuration", settingsPanel,
+                       Qt::LeftDockWidgetArea, false, true, 300, 390);
+    workspace->captureDefaultLayout();
+    layout->addWidget(workspace, 1);
 
     connect(sourceBrowse, &QPushButton::clicked,
             this, [this]() {
@@ -503,18 +517,11 @@ QWidget* WorldBuilderPage::makeAirportsTab()
     auto* tab = new QWidget(this);
     auto* layout = new QVBoxLayout(tab);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(8);
-
-    auto* titleRow = new QHBoxLayout();
-    auto* title = new QLabel("Airports to import", tab);
-    title->setObjectName("sectionTitle");
-    m_airportSelectionStatus = new QLabel(tab);
-    m_airportSelectionStatus->setObjectName("wizardStatus");
-    titleRow->addWidget(title);
-    titleRow->addStretch();
-    titleRow->addWidget(m_airportSelectionStatus);
+    layout->setSpacing(0);
 
     auto* filtersPanel = TemplateHelpers::makePanel(tab);
+    m_airportSelectionStatus = new QLabel(filtersPanel);
+    m_airportSelectionStatus->setObjectName("wizardStatus");
     auto* filters = new QGridLayout(filtersPanel);
     filters->setContentsMargins(14, 12, 14, 12);
     filters->setHorizontalSpacing(10);
@@ -592,6 +599,7 @@ QWidget* WorldBuilderPage::makeAirportsTab()
     filterActions->addWidget(refreshFilters);
     filterActions->addWidget(surfaceInfo);
     filters->addLayout(filterActions, 4, 0, 1, 6);
+    filters->addWidget(m_airportSelectionStatus, 5, 0, 1, 6);
 
     auto* actions = new QHBoxLayout();
     auto* selectVisible = new QPushButton("Select visible", tab);
@@ -647,10 +655,23 @@ QWidget* WorldBuilderPage::makeAirportsTab()
     m_previewTable->horizontalHeader()->setSectionResizeMode(CityColumn, QHeaderView::Stretch);
     m_previewTable->setColumnWidth(0, 65);
 
-    layout->addLayout(titleRow);
-    layout->addWidget(filtersPanel);
-    layout->addLayout(actions);
-    layout->addWidget(m_previewTable, 1);
+    auto* tablePanel = TemplateHelpers::makePanel(tab);
+    auto* tableLayout = new QVBoxLayout(tablePanel);
+    tableLayout->setContentsMargins(10, 10, 10, 10);
+    tableLayout->setSpacing(8);
+    tableLayout->addLayout(actions);
+    tableLayout->addWidget(m_previewTable, 1);
+
+    auto* workspace = new PaneWorkspace(tab);
+    workspace->setWorkspaceTitle(
+        "Airport selection",
+        "Query the LNM database without loading the full airport dataset into memory.");
+    workspace->addPane("airport_table", "Results", tablePanel,
+                       Qt::NoDockWidgetArea, true, false, 500);
+    workspace->addPane("airport_filters", "Filters & query", filtersPanel,
+                       Qt::LeftDockWidgetArea, false, true, 280, 360);
+    workspace->captureDefaultLayout();
+    layout->addWidget(workspace, 1);
 
     connect(searchFilters, &QPushButton::clicked,
             this, &WorldBuilderPage::searchAirports);
@@ -679,7 +700,7 @@ QWidget* WorldBuilderPage::makeAirportsTab()
             });
     connect(clearAll, &QPushButton::clicked,
             this, [this]() {
-                m_selectedAirportIds.clear();
+                m_state.selectedAirportIds.clear();
                 const QSignalBlocker blocker(m_airportModel);
                 for (int row = 0; row < m_airportModel->rowCount(); ++row) {
                     m_airportModel->item(row, IncludeColumn)->setCheckState(Qt::Unchecked);
@@ -695,9 +716,9 @@ QWidget* WorldBuilderPage::makeAirportsTab()
                 if (item && item->column() == 0) {
                     const int airportId = item->data(Qt::UserRole).toInt();
                     if (item->checkState() == Qt::Checked) {
-                        m_selectedAirportIds.insert(airportId);
+                        m_state.selectedAirportIds.insert(airportId);
                     } else {
-                        m_selectedAirportIds.remove(airportId);
+                        m_state.selectedAirportIds.remove(airportId);
                     }
                     applyAirportFilters();
                 }
@@ -711,206 +732,66 @@ QWidget* WorldBuilderPage::makeAirportsTab()
 
 QWidget* WorldBuilderPage::makeCommoditiesTab()
 {
-    auto* tab = new QWidget(this);
-    auto* layout = new QVBoxLayout(tab);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(10);
-
-    auto* toolbar = new QHBoxLayout();
-    auto* title = new QLabel("Game commodities", tab);
-    title->setObjectName("sectionTitle");
-    m_commodityFilter = new QLineEdit(tab);
-    m_commodityFilter->setPlaceholderText("Filter commodities...");
-    auto* addButton = new QPushButton("Add", tab);
-    addButton->setObjectName("secondaryButton");
-    auto* removeButton = new QPushButton("Remove", tab);
-    removeButton->setObjectName("secondaryButton");
-    auto* resetButton = new QPushButton("Reset defaults", tab);
-    resetButton->setObjectName("secondaryButton");
-
-    toolbar->addWidget(title);
-    toolbar->addStretch();
-    toolbar->addWidget(m_commodityFilter, 1);
-    toolbar->addWidget(addButton);
-    toolbar->addWidget(removeButton);
-    toolbar->addWidget(resetButton);
-
-    m_commodityTable = new QTableWidget(tab);
-    m_commodityTable->setObjectName("exampleTable");
-    m_commodityTable->setColumnCount(5);
-    m_commodityTable->setHorizontalHeaderLabels({"ID", "Name", "Base price", "Volatility", "Target stock"});
-    m_commodityTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_commodityTable->verticalHeader()->setVisible(false);
-    m_commodityTable->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_commodityTable->setEditTriggers(QAbstractItemView::DoubleClicked |
-                                      QAbstractItemView::EditKeyPressed |
-                                      QAbstractItemView::SelectedClicked);
-
-    auto* hint = new QLabel(
-        "These definitions are game-owned, not imported from LNM. Changes remain in this authoring session and are included when world.db is created.",
-        tab);
-    hint->setObjectName("mutedText");
-    hint->setWordWrap(true);
-
-    layout->addLayout(toolbar);
-    layout->addWidget(m_commodityTable, 1);
-    layout->addWidget(hint);
-
-    connect(addButton, &QPushButton::clicked,
-            this, [this]() {
-                const int row = m_commodityTable->rowCount();
-                m_commodityTable->insertRow(row);
-                m_commodityTable->setItem(row, 0, new QTableWidgetItem("new_commodity"));
-                m_commodityTable->setItem(row, 1, new QTableWidgetItem("New Commodity"));
-                m_commodityTable->setItem(row, 2, new QTableWidgetItem("10.00"));
-                m_commodityTable->setItem(row, 3, new QTableWidgetItem("0.20"));
-                m_commodityTable->setItem(row, 4, new QTableWidgetItem("1000"));
-                m_commodityTable->selectRow(row);
-            });
-    connect(removeButton, &QPushButton::clicked,
-            this, [this]() {
-                const int row = m_commodityTable->currentRow();
-                if (row >= 0) {
-                    m_commodityTable->removeRow(row);
-                }
-            });
-    connect(resetButton, &QPushButton::clicked,
-            this, &WorldBuilderPage::resetCommodityTable);
-
-    return tab;
+    m_commoditiesPanel = new WorldBuilderCommoditiesPanel(this);
+    auto* workspace = new PaneWorkspace(this);
+    workspace->setWorkspaceTitle(
+        "Commodities",
+        "Maintain game-owned definitions that will be written into world.db.");
+    workspace->addPane("commodities", "Commodity definitions", m_commoditiesPanel,
+                       Qt::NoDockWidgetArea, true, false, 520);
+    workspace->captureDefaultLayout();
+    return workspace;
 }
 
 QWidget* WorldBuilderPage::makeImportListTab()
 {
-    auto* tab = new QWidget(this);
-    auto* layout = new QVBoxLayout(tab);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(10);
-
-    auto* panel = TemplateHelpers::makePanel(tab);
-    auto* panelLayout = new QVBoxLayout(panel);
-    panelLayout->setContentsMargins(22, 22, 22, 22);
-    panelLayout->setSpacing(10);
-
-    auto* title = new QLabel("Airport import list", panel);
-    title->setObjectName("sectionTitle");
-    auto* description = new QLabel(
-        "Keep a portable list of airport IDENT codes for authoring and repeatable imports. "
-        "Paste values separated by commas; whitespace is trimmed and duplicate identifiers are removed.",
-        panel);
-    description->setObjectName("mutedText");
-    description->setWordWrap(true);
-
-    auto* actions = new QHBoxLayout();
-    actions->setContentsMargins(0, 0, 0, 0);
-    actions->setSpacing(6);
-    auto* fromSelection = new QPushButton("From selection", panel);
-    fromSelection->setObjectName("secondaryButton");
-    auto* applyList = new QPushButton("Apply list to selection", panel);
-    applyList->setObjectName("primaryButton");
-    auto* saveList = new QPushButton("Save to file...", panel);
-    saveList->setObjectName("secondaryButton");
-    auto* clearList = new QPushButton("Clear text", panel);
-    clearList->setObjectName("secondaryButton");
-    actions->addWidget(fromSelection);
-    actions->addWidget(applyList);
-    actions->addWidget(saveList);
-    actions->addWidget(clearList);
-    actions->addStretch();
-
-    m_importListEdit = new QPlainTextEdit(panel);
-    m_importListEdit->setObjectName("worldBuilderImportList");
-    m_importListEdit->setPlaceholderText("EDDF, KJFK, EGLL, ...");
-    m_importListEdit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
-    m_importListEdit->setMinimumHeight(180);
-
-    m_importListStatus = new QLabel(
-        "No import list loaded. Use From selection or paste a comma-separated list.", panel);
-    m_importListStatus->setObjectName("wizardStatus");
-    m_importListStatus->setWordWrap(true);
-
-    auto* hint = new QLabel(
-        "Examples accepted: EDDF,KJFK · EDDF, KJFK · EDDF ,  KJFK. "
-        "Applying a list replaces the current airport selection with all matching open airports.",
-        panel);
-    hint->setObjectName("mutedText");
-    hint->setWordWrap(true);
-
-    panelLayout->addWidget(title);
-    panelLayout->addWidget(description);
-    panelLayout->addLayout(actions);
-    panelLayout->addWidget(m_importListEdit, 1);
-    panelLayout->addWidget(m_importListStatus);
-    panelLayout->addWidget(hint);
-    layout->addWidget(panel, 1);
-
-    connect(fromSelection, &QPushButton::clicked,
+    m_importListPanel = new WorldBuilderImportListPanel(this);
+    connect(m_importListPanel, &WorldBuilderImportListPanel::fromSelectionRequested,
             this, &WorldBuilderPage::refreshImportListFromSelection);
-    connect(applyList, &QPushButton::clicked,
+    connect(m_importListPanel, &WorldBuilderImportListPanel::applyListRequested,
             this, &WorldBuilderPage::applyImportList);
-    connect(saveList, &QPushButton::clicked,
+    connect(m_importListPanel, &WorldBuilderImportListPanel::saveListRequested,
             this, &WorldBuilderPage::saveImportListToFile);
-    connect(clearList, &QPushButton::clicked,
+    connect(m_importListPanel, &WorldBuilderImportListPanel::clearTextRequested,
             this, [this]() {
-                m_importListEdit->clear();
-                m_importListStatus->setText("Import list text cleared. The airport selection was not changed.");
+                m_importListPanel->clearText();
+                m_importListPanel->setStatusText(
+                    "Import list text cleared. The airport selection was not changed.");
             });
-
-    return tab;
+    auto* workspace = new PaneWorkspace(this);
+    workspace->setWorkspaceTitle(
+        "Airport import list",
+        "Paste or review stable airport identifiers before generating the world database.");
+    workspace->addPane("import_list", "Import list", m_importListPanel,
+                       Qt::NoDockWidgetArea, true, false, 520);
+    workspace->captureDefaultLayout();
+    return workspace;
 }
 
 QWidget* WorldBuilderPage::makeMarketProfilesTab()
 {
-    auto* tab = new QWidget(this);
-    auto* layout = new QVBoxLayout(tab);
-    layout->setContentsMargins(0, 0, 0, 0);
-
-    auto* panel = TemplateHelpers::makePanel(tab);
-    auto* panelLayout = new QVBoxLayout(panel);
-    panelLayout->setContentsMargins(22, 22, 22, 22);
-    panelLayout->setSpacing(10);
-
-    auto* title = new QLabel("Generated market profiles", panel);
-    title->setObjectName("sectionTitle");
-    auto* text = new QLabel(
-        "Market profiles are derived during world creation from airport characteristics, deterministic profile seeds, and the commodity definitions.\n\n"
-        "This tab is intentionally a preview surface for future per-region tuning, bulk editing, and profile templates. The first builder pass generates them from stable rules.",
-        panel);
-    text->setObjectName("wizardPreviewText");
-    text->setWordWrap(true);
-    panelLayout->addWidget(title);
-    panelLayout->addWidget(text);
-    panelLayout->addStretch();
-    layout->addWidget(panel, 1);
-    return tab;
+    auto* panel = new WorldBuilderMarketProfilesPanel(this);
+    auto* workspace = new PaneWorkspace(this);
+    workspace->setWorkspaceTitle(
+        "Market profiles",
+        "Preview the dynamic market definitions that will be derived from the world.");
+    workspace->addPane("market_profiles", "Market profile definitions", panel,
+                       Qt::NoDockWidgetArea, true, false, 520);
+    workspace->captureDefaultLayout();
+    return workspace;
 }
 
 QWidget* WorldBuilderPage::makeRecipesTab()
 {
-    auto* tab = new QWidget(this);
-    auto* layout = new QVBoxLayout(tab);
-    layout->setContentsMargins(0, 0, 0, 0);
-
-    auto* panel = TemplateHelpers::makePanel(tab);
-    auto* panelLayout = new QVBoxLayout(panel);
-    panelLayout->setContentsMargins(22, 22, 22, 22);
-
-    auto* title = new QLabel("Recipes and facilities", panel);
-    title->setObjectName("sectionTitle");
-    auto* text = new QLabel(
-        "Reserved for the next authoring slice:\n\n"
-        "• facility types\n"
-        "• recipes and input/output definitions\n"
-        "• region-specific content\n"
-        "• validation and dependency previews",
-        panel);
-    text->setObjectName("mutedText");
-    text->setWordWrap(true);
-    panelLayout->addWidget(title);
-    panelLayout->addWidget(text);
-    panelLayout->addStretch();
-    layout->addWidget(panel, 1);
-    return tab;
+    auto* panel = new WorldBuilderRecipesPanel(this);
+    auto* workspace = new PaneWorkspace(this);
+    workspace->setWorkspaceTitle(
+        "Recipes and facilities",
+        "Define the game-side production vocabulary independently from imported navigation data.");
+    workspace->addPane("recipes", "Recipes / facilities", panel,
+                       Qt::NoDockWidgetArea, true, false, 520);
+    workspace->captureDefaultLayout();
+    return workspace;
 }
 
 QWidget* WorldBuilderPage::makeWorldProfilesTab()
@@ -919,18 +800,6 @@ QWidget* WorldBuilderPage::makeWorldProfilesTab()
     auto* layout = new QVBoxLayout(tab);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(10);
-
-    auto* heading = new QHBoxLayout();
-    auto* title = new QLabel("World profile inspector", tab);
-    title->setObjectName("sectionTitle");
-    auto* explanation = new QLabel(
-        "Browse the canonical airport profiles generated in world.db. Little Navmap facts stay read-only; the fields on the right are game-facing tuning values that can be changed and saved.",
-        tab);
-    explanation->setObjectName("mutedText");
-    explanation->setWordWrap(true);
-    heading->addWidget(title);
-    heading->addSpacing(12);
-    heading->addWidget(explanation, 1);
 
     auto* sourcePanel = TemplateHelpers::makePanel(tab);
     auto* sourceLayout = new QHBoxLayout(sourcePanel);
@@ -1003,10 +872,7 @@ QWidget* WorldBuilderPage::makeWorldProfilesTab()
     filterActions->addWidget(refreshProfiles);
     filters->addLayout(filterActions, 1, 5);
 
-    auto* splitter = new QSplitter(Qt::Horizontal, tab);
-    splitter->setChildrenCollapsible(false);
-
-    auto* tablePanel = TemplateHelpers::makePanel(splitter);
+    auto* tablePanel = TemplateHelpers::makePanel(tab);
     auto* tableLayout = new QVBoxLayout(tablePanel);
     tableLayout->setContentsMargins(12, 12, 12, 12);
     tableLayout->setSpacing(8);
@@ -1040,7 +906,7 @@ QWidget* WorldBuilderPage::makeWorldProfilesTab()
     tableLayout->addWidget(m_profileTable, 1);
     tableLayout->addLayout(pageControls);
 
-    auto* inspectorPanel = TemplateHelpers::makePanel(splitter);
+    auto* inspectorPanel = TemplateHelpers::makePanel(tab);
     auto* inspectorLayout = new QVBoxLayout(inspectorPanel);
     inspectorLayout->setContentsMargins(16, 14, 16, 14);
     inspectorLayout->setSpacing(8);
@@ -1133,20 +999,32 @@ QWidget* WorldBuilderPage::makeWorldProfilesTab()
     inspectorActions->addWidget(discardChanges);
     inspectorLayout->addLayout(inspectorActions);
 
-    splitter->addWidget(tablePanel);
-    splitter->addWidget(inspectorPanel);
-    splitter->setStretchFactor(0, 3);
-    splitter->setStretchFactor(1, 2);
-
     m_profileStatus = new QLabel("No world loaded.", tab);
     m_profileStatus->setObjectName("wizardStatus");
     m_profileStatus->setWordWrap(true);
 
-    layout->addLayout(heading);
-    layout->addWidget(sourcePanel);
-    layout->addWidget(filtersPanel);
-    layout->addWidget(splitter, 1);
-    layout->addWidget(m_profileStatus);
+    auto* controlsPanel = new QWidget(tab);
+    auto* controlsLayout = new QVBoxLayout(controlsPanel);
+    controlsLayout->setContentsMargins(0, 0, 0, 0);
+    controlsLayout->setSpacing(8);
+    controlsLayout->addWidget(sourcePanel);
+    controlsLayout->addWidget(filtersPanel);
+    controlsLayout->addWidget(m_profileStatus);
+    controlsLayout->addStretch();
+
+    m_profileWorkspace = new PaneWorkspace(tab);
+    m_profileWorkspace->setWorkspaceTitle(
+        "World profiles",
+        "Review generated airport capabilities and tune game-facing values.");
+    m_profileWorkspace->addPane("profile_table", "Airport profiles", tablePanel,
+                                Qt::NoDockWidgetArea, true, false, 500);
+    m_profileWorkspace->addPane("profile_controls", "Filters & source", controlsPanel,
+                                Qt::LeftDockWidgetArea, false, true, 300, 360);
+    m_profileWorkspace->addPane("profile_inspector", "Profile inspector", inspectorPanel,
+                                Qt::RightDockWidgetArea, false, true, 360, 420);
+    m_profileWorkspace->captureDefaultLayout();
+
+    layout->addWidget(m_profileWorkspace, 1);
 
     connect(browseWorld, &QPushButton::clicked,
             this, [this]() {
@@ -1193,14 +1071,29 @@ QWidget* WorldBuilderPage::makeWorldProfilesTab()
 }
 
 WorldBuilderPage::WorldBuilderPage(QWidget* parent)
-    : TemplatePage(
-          "10 / world authoring",
-          "World database builder",
-          "Import a controlled slice of the current Little Navmap database into our separate, canonical world.db format.",
-          parent)
+    : QMainWindow(parent)
 {
-    m_tabs = new QTabWidget(this);
+    setObjectName("worldBuilderScreen");
+    setWindowTitle("SX World Sphere — World Builder");
+    setWindowFlags(Qt::Window |
+                   Qt::WindowTitleHint |
+                   Qt::WindowSystemMenuHint |
+                   Qt::WindowMinMaxButtonsHint |
+                   Qt::WindowCloseButtonHint);
+    setAttribute(Qt::WA_DeleteOnClose, false);
+    setDockNestingEnabled(true);
+    resize(1480, 900);
+
+    auto* rootWidget = new QWidget(this);
+    auto* root = new QVBoxLayout(rootWidget);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    setCentralWidget(rootWidget);
+
+    m_tabs = new QTabWidget(rootWidget);
     m_tabs->setObjectName("worldBuilderTabs");
+    m_tabs->setDocumentMode(true);
+    m_tabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_tabs->addTab(makeSetupTab(), "Setup & build");
     m_tabs->addTab(makeAirportsTab(), "Airports");
     m_tabs->addTab(makeWorldProfilesTab(), "World profiles");
@@ -1208,16 +1101,13 @@ WorldBuilderPage::WorldBuilderPage(QWidget* parent)
     m_tabs->addTab(makeCommoditiesTab(), "Commodities");
     m_tabs->addTab(makeMarketProfilesTab(), "Market profiles");
     m_tabs->addTab(makeRecipesTab(), "Recipes / facilities");
-    contentLayout()->addWidget(m_tabs, 1);
+    root->addWidget(m_tabs, 1);
 
     connect(m_onlySelectedAirports, &QCheckBox::toggled,
             this, [this](bool) { searchAirports(); });
     connect(m_sourcePath, &QLineEdit::returnPressed,
             this, &WorldBuilderPage::previewSource);
-    connect(m_commodityFilter, &QLineEdit::textChanged,
-            this, [this](const QString& text) { filterTable(m_commodityTable, text); });
-
-    resetCommodityTable();
+    m_commoditiesPanel->resetDefaults();
     appendLog("World builder ready. Confirm or load the LNM source to populate the airport table.");
 }
 
@@ -1513,17 +1403,18 @@ void WorldBuilderPage::previewSource()
     if (sourcePath != m_sourcePath->text()) {
         m_sourcePath->setText(sourcePath);
     }
-    m_selectedAirportIds.clear();
-    m_airportIdentById.clear();
-    if (m_importListEdit) {
-        m_importListEdit->clear();
+    m_state.selectedAirportIds.clear();
+    m_state.airportIdentById.clear();
+    if (m_importListPanel) {
+        m_importListPanel->clearText();
     }
-    if (m_importListStatus) {
-        m_importListStatus->setText("Source changed. The import list and airport selection were cleared.");
+    if (m_importListPanel) {
+        m_importListPanel->setStatusText(
+            "Source changed. The import list and airport selection were cleared.");
     }
-    m_sourceReady = false;
+    m_state.sourceReady = false;
     m_onlySelectedAirports->setChecked(false);
-    m_sourceReady = true;
+    m_state.sourceReady = true;
     m_airportPage = 0;
     m_sourceStatus->setText("Opening Little Navmap source...");
     loadAirportLocationValues();
@@ -1575,7 +1466,7 @@ AirportQuery WorldBuilderPage::currentAirportQuery() const
 
 void WorldBuilderPage::loadAirportPage(int page)
 {
-    if (!m_sourceReady || page < 0) {
+    if (!m_state.sourceReady || page < 0) {
         return;
     }
 
@@ -1597,7 +1488,7 @@ void WorldBuilderPage::loadAirportPage(int page)
             const bool sourceError = !error.isEmpty();
             // An empty result is a valid query result. Keep the source ready
             // so Clear filters/Search can recover without reopening LNM.
-            m_sourceReady = !sourceError;
+            m_state.sourceReady = !sourceError;
             m_createButton->setEnabled(false);
             m_totalAirportCount = 0;
             m_airportModel->clear();
@@ -1635,7 +1526,7 @@ void WorldBuilderPage::loadAirportPage(int page)
 
 void WorldBuilderPage::searchAirports()
 {
-    if (m_sourceReady) {
+    if (m_state.sourceReady) {
         m_airportPage = 0;
         loadAirportPage(0);
     }
@@ -1670,7 +1561,7 @@ void WorldBuilderPage::clearAirportFilters()
 
 void WorldBuilderPage::refreshAirportPage()
 {
-    if (m_sourceReady) {
+    if (m_state.sourceReady) {
         loadAirportPage(m_airportPage);
     }
 }
@@ -1686,13 +1577,13 @@ void WorldBuilderPage::sortAirports(int column, bool descending)
 
 void WorldBuilderPage::createWorld()
 {
-    if (!m_sourceReady || m_totalAirportCount == 0) {
+    if (!m_state.sourceReady || m_totalAirportCount == 0) {
         m_buildStatus->setText("BUILD ERROR\nLoad an LNM source before generating a world file.");
         return;
     }
 
     QString commodityError;
-    const QVector<WorldCommodityDefinition> commodities = commodityDefinitionsFromTable(&commodityError);
+    const QVector<WorldCommodityDefinition> commodities = m_commoditiesPanel->definitions(&commodityError);
     if (commodities.isEmpty()) {
         m_buildStatus->setText("BUILD ERROR\n" + commodityError);
         appendLog("Build failed: " + commodityError);
@@ -1741,9 +1632,9 @@ void WorldBuilderPage::createWorld()
     auto* allMatching = new QRadioButton(
         QString("All %1 airports matching the current query").arg(m_totalAirportCount), &dialog);
     auto* selectedOnly = new QRadioButton(
-        QString("Only the %1 selected airports").arg(m_selectedAirportIds.size()), &dialog);
+        QString("Only the %1 selected airports").arg(m_state.selectedAirportIds.size()), &dialog);
     allMatching->setChecked(true);
-    selectedOnly->setEnabled(!m_selectedAirportIds.isEmpty());
+    selectedOnly->setEnabled(!m_state.selectedAirportIds.isEmpty());
     dialogLayout->addWidget(scopeTitle);
     dialogLayout->addWidget(allMatching);
     dialogLayout->addWidget(selectedOnly);
@@ -1855,7 +1746,7 @@ void WorldBuilderPage::applyAirportFilters()
         return;
     }
 
-    proxy->setSelectedIds(m_selectedAirportIds);
+    proxy->setSelectedIds(m_state.selectedAirportIds);
     proxy->setOnlySelected(m_onlySelectedAirports->isChecked());
     updateAirportSelectionStatus();
 }
@@ -1879,15 +1770,15 @@ void WorldBuilderPage::updateAirportSelectionStatus()
 
     m_airportSelectionStatus->setText(
         QString("%1 selected · showing %2–%3 of %4")
-            .arg(m_selectedAirportIds.size())
+            .arg(m_state.selectedAirportIds.size())
             .arg(firstResult)
             .arg(lastResult)
             .arg(m_totalAirportCount));
     m_airportPageStatus->setText(
         QString("Page %1 / %2").arg(m_totalAirportCount == 0 ? 0 : m_airportPage + 1).arg(pageCount));
-    m_previousAirportPage->setEnabled(m_sourceReady && m_airportPage > 0);
+    m_previousAirportPage->setEnabled(m_state.sourceReady && m_airportPage > 0);
     m_nextAirportPage->setEnabled(
-        m_sourceReady && m_totalAirportCount > 0 && m_airportPage + 1 < pageCount);
+        m_state.sourceReady && m_totalAirportCount > 0 && m_airportPage + 1 < pageCount);
 }
 
 void WorldBuilderPage::setVisibleAirportSelection(Qt::CheckState state)
@@ -1905,9 +1796,9 @@ void WorldBuilderPage::setVisibleAirportSelection(Qt::CheckState state)
                 auto* item = m_airportModel->itemFromIndex(sourceIndex);
                 const int airportId = item->data(Qt::UserRole).toInt();
                 if (state == Qt::Checked) {
-                    m_selectedAirportIds.insert(airportId);
+                    m_state.selectedAirportIds.insert(airportId);
                 } else {
-                    m_selectedAirportIds.remove(airportId);
+                    m_state.selectedAirportIds.remove(airportId);
                 }
                 item->setCheckState(state);
             }
@@ -1924,10 +1815,10 @@ void WorldBuilderPage::populateAirportTable(const QVector<Airport>& airports)
     m_airportModel->setHorizontalHeaderLabels(airportHeaders());
 
     for (const Airport& airport : airports) {
-        m_airportIdentById.insert(airport.id, airport.ident);
+        m_state.airportIdentById.insert(airport.id, airport.ident);
         auto* include = new QStandardItem();
         include->setCheckable(true);
-        include->setCheckState(m_selectedAirportIds.contains(airport.id)
+        include->setCheckState(m_state.selectedAirportIds.contains(airport.id)
                                    ? Qt::Checked
                                    : Qt::Unchecked);
         include->setData(airport.id, Qt::UserRole);
@@ -1983,8 +1874,8 @@ void WorldBuilderPage::populateAirportTable(const QVector<Airport>& airports)
 QVector<int> WorldBuilderPage::selectedAirportIds() const
 {
     QVector<int> selected;
-    selected.reserve(m_selectedAirportIds.size());
-    for (const int airportId : m_selectedAirportIds) {
+    selected.reserve(m_state.selectedAirportIds.size());
+    for (const int airportId : m_state.selectedAirportIds) {
         selected.push_back(airportId);
     }
     std::sort(selected.begin(), selected.end());
@@ -1995,11 +1886,11 @@ QStringList WorldBuilderPage::parsedImportIdentifiers() const
 {
     QStringList identifiers;
     QSet<QString> seen;
-    if (!m_importListEdit) {
+    if (!m_importListPanel) {
         return identifiers;
     }
 
-    const QStringList tokens = m_importListEdit->toPlainText().split(
+    const QStringList tokens = m_importListPanel->text().split(
         ',', Qt::SkipEmptyParts);
     for (const QString& token : tokens) {
         const QString identifier = token.trimmed().toUpper();
@@ -2013,14 +1904,14 @@ QStringList WorldBuilderPage::parsedImportIdentifiers() const
 
 void WorldBuilderPage::refreshImportListFromSelection()
 {
-    if (!m_importListEdit || !m_importListStatus) {
+    if (!m_importListPanel) {
         return;
     }
 
     QStringList identifiers;
     int unresolved = 0;
     for (const int airportId : selectedAirportIds()) {
-        const QString identifier = m_airportIdentById.value(airportId).trimmed().toUpper();
+        const QString identifier = m_state.airportIdentById.value(airportId).trimmed().toUpper();
         if (identifier.isEmpty()) {
             ++unresolved;
             continue;
@@ -2030,8 +1921,8 @@ void WorldBuilderPage::refreshImportListFromSelection()
 
     identifiers.removeDuplicates();
     identifiers.sort(Qt::CaseInsensitive);
-    m_importListEdit->setPlainText(identifiers.join(", "));
-    m_importListStatus->setText(
+    m_importListPanel->setText(identifiers.join(", "));
+    m_importListPanel->setStatusText(
         QString("Loaded %1 IDENT codes from the current selection.%2")
             .arg(identifiers.size())
             .arg(unresolved == 0
@@ -2042,17 +1933,18 @@ void WorldBuilderPage::refreshImportListFromSelection()
 
 void WorldBuilderPage::applyImportList()
 {
-    if (!m_importListStatus) {
+    if (!m_importListPanel) {
         return;
     }
-    if (!m_sourceReady) {
-        m_importListStatus->setText("Load the Little Navmap source before applying an import list.");
+    if (!m_state.sourceReady) {
+        m_importListPanel->setStatusText(
+            "Load the Little Navmap source before applying an import list.");
         return;
     }
 
     const QStringList identifiers = parsedImportIdentifiers();
     if (identifiers.isEmpty()) {
-        m_importListStatus->setText("The import list is empty. No selection was changed.");
+        m_importListPanel->setStatusText("The import list is empty. No selection was changed.");
         return;
     }
 
@@ -2060,15 +1952,15 @@ void WorldBuilderPage::applyImportList()
     const QVector<Airport> matches = m_builder.queryAirportsByIdentifiers(
         resolvedLnmPath(m_sourcePath->text().trimmed()), identifiers, &error);
     if (!error.isEmpty()) {
-        m_importListStatus->setText("Could not query the airport list: " + error);
+        m_importListPanel->setStatusText("Could not query the airport list: " + error);
         return;
     }
 
     QSet<QString> matchedIdentifiers;
-    m_selectedAirportIds.clear();
+    m_state.selectedAirportIds.clear();
     for (const Airport& airport : matches) {
-        m_airportIdentById.insert(airport.id, airport.ident);
-        m_selectedAirportIds.insert(airport.id);
+        m_state.airportIdentById.insert(airport.id, airport.ident);
+        m_state.selectedAirportIds.insert(airport.id);
         matchedIdentifiers.insert(airport.ident.trimmed().toUpper());
         if (!airport.icao.trimmed().isEmpty()) {
             matchedIdentifiers.insert(airport.icao.trimmed().toUpper());
@@ -2082,8 +1974,8 @@ void WorldBuilderPage::applyImportList()
         }
     }
 
-    m_importListEdit->setPlainText(identifiers.join(", "));
-    m_importListStatus->setText(
+    m_importListPanel->setText(identifiers.join(", "));
+    m_importListPanel->setStatusText(
         QString("Selected %1 airport row(s) from %2 identifier(s).%3")
             .arg(matches.size())
             .arg(identifiers.size())
@@ -2097,13 +1989,13 @@ void WorldBuilderPage::applyImportList()
 
 void WorldBuilderPage::saveImportListToFile()
 {
-    if (!m_importListStatus) {
+    if (!m_importListPanel) {
         return;
     }
 
     const QStringList identifiers = parsedImportIdentifiers();
     if (identifiers.isEmpty()) {
-        m_importListStatus->setText("There are no IDENT codes to save.");
+        m_importListPanel->setStatusText("There are no IDENT codes to save.");
         return;
     }
 
@@ -2122,78 +2014,13 @@ void WorldBuilderPage::saveImportListToFile()
 
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        m_importListStatus->setText("Could not save the import list: " + file.errorString());
+        m_importListPanel->setStatusText("Could not save the import list: " + file.errorString());
         return;
     }
 
     QTextStream stream(&file);
     stream << identifiers.join(", ") << '\n';
     file.close();
-    m_importListStatus->setText(
+    m_importListPanel->setStatusText(
         QString("Saved %1 IDENT codes to %2.").arg(identifiers.size()).arg(path));
-}
-
-void WorldBuilderPage::filterTable(QTableWidget* table, const QString& text) const
-{
-    if (!table) {
-        return;
-    }
-
-    const QString filter = text.trimmed();
-    for (int row = 0; row < table->rowCount(); ++row) {
-        bool matches = filter.isEmpty();
-        for (int column = 0; !matches && column < table->columnCount(); ++column) {
-            const auto* item = table->item(row, column);
-            matches = item && item->text().contains(filter, Qt::CaseInsensitive);
-        }
-        table->setRowHidden(row, !matches);
-    }
-}
-
-QVector<WorldCommodityDefinition> WorldBuilderPage::commodityDefinitionsFromTable(QString* error) const
-{
-    QVector<WorldCommodityDefinition> definitions;
-    QSet<QString> ids;
-    for (int row = 0; row < m_commodityTable->rowCount(); ++row) {
-        const QString id = m_commodityTable->item(row, 0)->text().trimmed();
-        const QString name = m_commodityTable->item(row, 1)->text().trimmed();
-        bool basePriceOk = false;
-        bool volatilityOk = false;
-        bool targetStockOk = false;
-        const double basePrice = m_commodityTable->item(row, 2)->text().toDouble(&basePriceOk);
-        const double volatility = m_commodityTable->item(row, 3)->text().toDouble(&volatilityOk);
-        const double targetStock = m_commodityTable->item(row, 4)->text().toDouble(&targetStockOk);
-
-        if (id.isEmpty() || name.isEmpty() || ids.contains(id) || !basePriceOk || !volatilityOk || !targetStockOk
-            || basePrice <= 0.0 || volatility < 0.0 || targetStock <= 0.0) {
-            if (error) {
-                *error = QString("Commodity row %1 is invalid or duplicated. Check ID, name, price, volatility, and target stock.")
-                              .arg(row + 1);
-            }
-            return {};
-        }
-        ids.insert(id);
-        definitions.push_back({id, name, basePrice, volatility, targetStock});
-    }
-
-    if (definitions.isEmpty() && error) {
-        *error = "At least one commodity is required.";
-    }
-    return definitions;
-}
-
-void WorldBuilderPage::resetCommodityTable()
-{
-    const QSignalBlocker blocker(m_commodityTable);
-    const QVector<WorldCommodityDefinition> defaults = defaultWorldCommodities();
-    m_commodityTable->setRowCount(0);
-    for (int row = 0; row < defaults.size(); ++row) {
-        const auto& commodity = defaults.at(row);
-        m_commodityTable->insertRow(row);
-        m_commodityTable->setItem(row, 0, new QTableWidgetItem(commodity.id));
-        m_commodityTable->setItem(row, 1, new QTableWidgetItem(commodity.name));
-        m_commodityTable->setItem(row, 2, new QTableWidgetItem(QString::number(commodity.basePrice, 'f', 2)));
-        m_commodityTable->setItem(row, 3, new QTableWidgetItem(QString::number(commodity.volatility, 'f', 2)));
-        m_commodityTable->setItem(row, 4, new QTableWidgetItem(QString::number(commodity.targetStock, 'f', 0)));
-    }
 }

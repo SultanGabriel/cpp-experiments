@@ -1,4 +1,4 @@
-#include "template_helpers.h"
+#include "widget_helpers.h"
 
 #include <QAbstractItemView>
 #include <QFrame>
