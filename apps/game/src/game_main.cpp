@@ -1,4 +1,8 @@
-#include "app/game_window.h"
+#include "ui/app/game_window.h"
+
+#include <logging/logging.h>
+#include <logging/logging_categories.h>
+#include <sx/version.h>
 
 #include <QApplication>
 #include <QDebug>
@@ -35,6 +39,11 @@ void applyGameStyle(QApplication& application)
 int main(int argc, char* argv[])
 {
     QApplication application(argc, argv);
+    application.setApplicationName(SX_PRODUCT_NAME);
+    application.setApplicationVersion(SX_GIT_VERSION);
+    SxLogging::initialize("game");
+    qCInfo(sxAppLog) << "Starting" << SX_PRODUCT_NAME
+                     << "version" << SX_GIT_VERSION;
     applyGameStyle(application);
 
     GameWindow window;

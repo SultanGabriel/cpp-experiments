@@ -1,7 +1,10 @@
 #pragma once
 
-#include "new_save_draft.h"
+#include "models/new_save_draft.h"
+#include "world/world_database.h"
+#include "world/world_repository.h"
 
+#include <memory>
 #include <QWidget>
 
 class QLabel;
@@ -15,6 +18,7 @@ class SaveCreationFlow final : public QWidget {
 
 public:
     explicit SaveCreationFlow(QWidget* parent = nullptr);
+    ~SaveCreationFlow() override;
 
     void reset();
 
@@ -38,4 +42,8 @@ private:
     AirportSelector* m_airportSelector = nullptr;
     PlayerProfileEditor* m_playerEditor = nullptr;
     CompanyProfileEditor* m_companyEditor = nullptr;
+    WorldDatabase m_worldDatabase;
+    std::unique_ptr<WorldRepository> m_worldRepository;
+    WorldMetadata m_worldMetadata;
+    QString m_worldError;
 };

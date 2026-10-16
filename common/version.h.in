@@ -1,0 +1,5 @@
+#pragma once
+
+#define SX_PRODUCT_NAME "SX Unnamed Game Thingy"
+#define SX_RELEASE_VERSION "@PROJECT_VERSION@"
+#define SX_GIT_VERSION "@SX_GIT_VERSION@"

@@ -1,9 +1,9 @@
 #include "save_creation_flow.h"
 
-#include "../profiles/company_profile_editor.h"
-#include "../profiles/player_profile_editor.h"
-#include "../world/airport_selector.h"
-#include "../world/world_catalog.h"
+#include "ui/components/company_profile_editor.h"
+#include "ui/components/player_profile_editor.h"
+#include "ui/components/airport_selector.h"
+#include "logging/logging_categories.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -39,6 +39,19 @@ SaveCreationFlow::SaveCreationFlow(QWidget* parent)
 {
     setObjectName("saveCreationFlow");
 
+    QString worldError;
+    if (m_worldDatabase.open(WorldDatabase::defaultPath(), &worldError)) {
+        m_worldRepository = std::make_unique<WorldRepository>(m_worldDatabase.database());
+        m_worldMetadata = m_worldRepository->metadata(&worldError);
+        if (m_worldMetadata.worldId.isEmpty() && !worldError.isEmpty()) {
+            m_worldError = worldError;
+        }
+    } else {
+        m_worldError = worldError;
+        qCWarning(sxWorldLog) << "Save creation flow has no world repository"
+                              << m_worldError;
+    }
+
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(24, 20, 24, 20);
     root->setSpacing(12);
@@ -69,14 +82,18 @@ SaveCreationFlow::SaveCreationFlow(QWidget* parent)
         "Choose your starting location",
         "The airport becomes your first headquarters and the anchor point for this save.",
         worldPage));
-    auto* worldContext = new QLabel(
-        "WORLD  ·  " + WorldCatalog().worldName()
-        + "\nThe world catalog is mocked for now and will later come from world.db.",
-        worldPage);
+    QString worldLabel = m_worldMetadata.worldId;
+    if (!m_worldMetadata.contentVersion.isEmpty()) {
+        worldLabel += " · " + m_worldMetadata.contentVersion;
+    }
+    if (worldLabel.isEmpty()) {
+        worldLabel = "world.db unavailable";
+    }
+    auto* worldContext = new QLabel("WORLD  ·  " + worldLabel, worldPage);
     worldContext->setObjectName("gameWorldContext");
     worldContext->setWordWrap(true);
     worldLayout->addWidget(worldContext);
-    m_airportSelector = new AirportSelector(worldPage);
+    m_airportSelector = new AirportSelector(m_worldRepository.get(), m_worldError, worldPage);
     worldLayout->addWidget(m_airportSelector, 1);
     m_pages->addWidget(worldPage);
 
@@ -155,13 +172,30 @@ SaveCreationFlow::SaveCreationFlow(QWidget* parent)
     reset();
 }
 
+SaveCreationFlow::~SaveCreationFlow() = default;
+
 void SaveCreationFlow::reset()
 {
     m_draft = {};
+    if (!m_worldMetadata.worldId.isEmpty()) {
+        m_draft.worldId = m_worldMetadata.worldId;
+    }
     m_step = 0;
     m_airportSelector->clearSelection();
     m_playerEditor->setProfile({});
     m_companyEditor->setProfile({});
+
+#ifdef SX_DEBUG_BUILD
+    // Keep the development wizard quick to exercise without affecting release
+    // builds or the reusable profile editors.
+    m_draft.saveName = "Debug Save";
+    m_playerEditor->setProfile({"Sultan Debug Pilot", "DEBUG", "Experienced pilot"});
+    m_companyEditor->setProfile({"Sultan Logistics", "SLG", "Regional freight", {}});
+    m_airportSelector->selectFirstAirport();
+#endif
+
+    // FIXME {SX-TASK}: Replace this temporary debug preset with configurable
+    // development scenarios once save creation has a proper test harness.
     m_status->clear();
     showStep(0);
 }
@@ -183,6 +217,8 @@ void SaveCreationFlow::goNext()
     }
 
     if (m_step == 3) {
+        // FIXME {SX-TASK}: Replace this prototype confirmation with
+        // SaveDatabase + SaveRepository::createFromDraft.
         QMessageBox::information(this, "Prototype save ready",
                                  "The save draft is complete in memory.\n\n"
                                  "The next step is connecting this result to save.db.");
@@ -236,7 +272,7 @@ bool SaveCreationFlow::commitCurrentStep()
 
 void SaveCreationFlow::updateReview()
 {
-    const AirportOption& airport = m_draft.startingAirport;
+    const WorldAirport& airport = m_draft.startingAirport;
     const PlayerProfile& player = m_draft.player;
     const CompanyProfile& company = m_draft.company;
     m_review->setText(QString("SAVE DRAFT\n\n"
@@ -244,7 +280,9 @@ void SaveCreationFlow::updateReview()
                               "Starting airport\n%2 · %3\n%4, %5\n\n"
                               "Pilot\n%6\nCallsign: %7\nExperience: %8\n\n"
                               "Company\n%9 (%10)\nFocus: %11\nHeadquarters: %12")
-                          .arg(WorldCatalog().worldName())
+                          .arg(m_worldMetadata.worldId.isEmpty()
+                                   ? m_draft.worldId
+                                   : m_worldMetadata.worldId)
                           .arg(airport.ident, airport.name)
                           .arg(airport.city, airport.country)
                           .arg(player.name, player.callsign, player.experience)

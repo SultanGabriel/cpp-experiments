@@ -1,6 +1,32 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(sx-world-sphere-workspace LANGUAGES CXX)
+project(sx-world-sphere-workspace
+  VERSION 0.1.0
+  LANGUAGES CXX
+)
+
+set(SX_GIT_VERSION "${PROJECT_VERSION}-development")
+find_package(Git QUIET)
+if (GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" describe --tags --always --dirty
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    OUTPUT_VARIABLE SX_GIT_VERSION_FROM_REPOSITORY
+    RESULT_VARIABLE SX_GIT_VERSION_RESULT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  if (SX_GIT_VERSION_RESULT EQUAL 0 AND SX_GIT_VERSION_FROM_REPOSITORY)
+    set(SX_GIT_VERSION "${SX_GIT_VERSION_FROM_REPOSITORY}")
+  endif()
+endif()
+
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated/sx")
+configure_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/common/version.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/sx/version.h"
+  @ONLY
+)
 
 if (POLICY CMP0141)
   cmake_policy(SET CMP0141 NEW)

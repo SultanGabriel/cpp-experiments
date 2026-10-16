@@ -4,6 +4,10 @@
 #include "sx-world-sphere.h"
 #include "window_main.h"
 
+#include <logging/logging.h>
+#include <logging/logging_categories.h>
+#include <sx/version.h>
+
 #include <QApplication>
 #include <QFile>
 #include <QTextStream>
@@ -44,6 +48,10 @@ static void applyDarkStyle(QApplication& app)
 
 int main(int argc, char* argv[]) {
     QApplication a(argc, argv);
+    a.setApplicationName("debug-utils");
+    a.setApplicationVersion(SX_GIT_VERSION);
+    SxLogging::initialize("debug-utils");
+    qCInfo(sxAppLog) << "Starting debug-utils version" << SX_GIT_VERSION;
 
     applyDarkStyle(a);
 

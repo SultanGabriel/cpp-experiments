@@ -45,7 +45,7 @@ void CompanyProfileEditor::setProfile(const CompanyProfile& profile)
     }
 }
 
-void CompanyProfileEditor::setHeadquartersAirport(const AirportOption& airport)
+void CompanyProfileEditor::setHeadquartersAirport(const WorldAirport& airport)
 {
     m_headquarters->setText(airport.ident + " · " + airport.name);
 }

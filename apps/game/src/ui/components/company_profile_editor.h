@@ -1,6 +1,6 @@
 #pragma once
 
-#include "save_creation/new_save_draft.h"
+#include "models/new_save_draft.h"
 
 #include <QWidget>
 
@@ -15,7 +15,7 @@ public:
 
     CompanyProfile profile() const;
     void setProfile(const CompanyProfile& profile);
-    void setHeadquartersAirport(const AirportOption& airport);
+    void setHeadquartersAirport(const WorldAirport& airport);
     bool isValid() const;
 
 private:

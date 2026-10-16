@@ -1,21 +1,8 @@
 #pragma once
 
-#include <QString>
+#include "world/world_types.h"
 
-struct AirportOption {
-    QString ident;
-    QString name;
-    QString city;
-    QString country;
-    QString region;
-    QString role;
-    QString elevation;
-    QString longestRunway;
-    QString surface;
-    int runwayCount = 0;
-    bool hasJetFuel = false;
-    bool hasCargoParking = false;
-};
+#include <QString>
 
 struct PlayerProfile {
     QString name;
@@ -33,7 +20,7 @@ struct CompanyProfile {
 struct NewSaveDraft {
     QString saveName;
     QString worldId = "default-world";
-    AirportOption startingAirport;
+    WorldAirport startingAirport;
     PlayerProfile player;
     CompanyProfile company;
 };

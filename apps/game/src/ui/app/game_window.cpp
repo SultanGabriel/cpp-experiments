@@ -1,7 +1,7 @@
 #include "game_window.h"
 
-#include "screens/main_menu_screen.h"
-#include "save_creation/save_creation_flow.h"
+#include "ui/screens/main_menu_screen.h"
+#include "ui/screens/save_creation/save_creation_flow.h"
 
 #include <QStackedWidget>
 
@@ -9,7 +9,7 @@ GameWindow::GameWindow(QWidget* parent)
     : QMainWindow(parent)
 {
     setObjectName("gameWindow");
-    setWindowTitle("SX World Sphere — Game");
+    setWindowTitle("SX Unnamed Game Thingy");
 
     m_stack = new QStackedWidget(this);
     m_stack->setObjectName("gameStack");
