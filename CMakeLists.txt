@@ -46,6 +46,39 @@ add_executable (sx-world-sphere
   "ui/feature_details_dock.h"
   "ui/feature_details_dock.cpp"
 
+  "ui/components/navigation_card.h"
+  "ui/components/navigation_card.cpp"
+
+  "ui/app/main_menu_screen.h"
+  "ui/app/main_menu_screen.cpp"
+
+  "ui/screens/start/start_screen.h"
+  "ui/screens/start/start_screen.cpp"
+  "ui/screens/templates/templates_screen.h"
+  "ui/screens/templates/templates_screen.cpp"
+  "ui/screens/templates/template_page.h"
+  "ui/screens/templates/template_page.cpp"
+  "ui/screens/templates/template_helpers.h"
+  "ui/screens/templates/template_helpers.cpp"
+  "ui/screens/templates/pages/empty_workspace_page.h"
+  "ui/screens/templates/pages/empty_workspace_page.cpp"
+  "ui/screens/templates/pages/search_details_page.h"
+  "ui/screens/templates/pages/search_details_page.cpp"
+  "ui/screens/templates/pages/map_workspace_page.h"
+  "ui/screens/templates/pages/map_workspace_page.cpp"
+  "ui/screens/templates/pages/flight_plan_page.h"
+  "ui/screens/templates/pages/flight_plan_page.cpp"
+  "ui/screens/templates/pages/dashboard_page.h"
+  "ui/screens/templates/pages/dashboard_page.cpp"
+  "ui/screens/templates/pages/settings_page.h"
+  "ui/screens/templates/pages/settings_page.cpp"
+  "ui/screens/templates/pages/panel_lab_page.h"
+  "ui/screens/templates/pages/panel_lab_page.cpp"
+  "ui/screens/templates/pages/data_gallery_page.h"
+  "ui/screens/templates/pages/data_gallery_page.cpp"
+  "ui/screens/debug/debug_screen.h"
+  "ui/screens/debug/debug_screen.cpp"
+
   "db/lnm_database.cpp"
   "db/lnm_database.h"
   "db/airport_repository.cpp"
@@ -60,6 +93,10 @@ add_executable (sx-world-sphere
 
   "theme/qdarkstyle/darkstyle.qrc"
    "render/overlay_types.h")
+
+target_include_directories(sx-world-sphere PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 # Copy textures folder next to the built executable
 add_custom_command(TARGET sx-world-sphere POST_BUILD

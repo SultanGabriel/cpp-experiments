@@ -2,40 +2,36 @@
 
 #include <QMainWindow>
 
-#include "db/lnm_database.h"
-#include "db/airport_repository.h"
-#include "db/overlay_data_service.h"
-
-
-class GlobeView;
-class FlightPlanDock;
-class DebugControlsDock;
-class SearchDock;
-class FeatureDetailsDock;
+class QStackedWidget;
+class QToolBar;
+class MainMenuScreen;
+class StartScreen;
+class TemplatesScreen;
+class DebugScreen;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);
-    ~MainWindow();
+    ~MainWindow() override;
+
+private slots:
+    void showMenuScreen();
+    void showStartScreen();
+    void showTemplatesScreen();
+    void showDebugScreen();
 
 private:
-    void setupCentralGlobe();
-    void setupDatabase();
-    void setupDocks();
-    void bindUiSignals();
+    void setupNavigation();
+    void showScreen(QWidget* screen);
 
 private:
-    GlobeView* m_globe = nullptr;
+    QStackedWidget* m_screenStack = nullptr;
+    QToolBar* m_navigationBar = nullptr;
 
-    FlightPlanDock* m_flightPlanDock = nullptr;
-    DebugControlsDock* m_debugControlsDock = nullptr;
-    SearchDock* m_searchDock = nullptr;
-    FeatureDetailsDock* m_featureDetailsDock = nullptr;
-
-	LnmDatabase m_lnmDb;
-
-	std::unique_ptr<AirportRepository> m_airportRepo;
-	std::unique_ptr<OverlayDataService> m_overlayDataService;
+    MainMenuScreen* m_menuScreen = nullptr;
+    StartScreen* m_startScreen = nullptr;
+    TemplatesScreen* m_templatesScreen = nullptr;
+    DebugScreen* m_debugScreen = nullptr;
 };

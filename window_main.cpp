@@ -1,202 +1,222 @@
 #include "window_main.h"
 
+#include "ui/app/main_menu_screen.h"
+#include "ui/screens/debug/debug_screen.h"
+#include "ui/screens/start/start_screen.h"
+#include "ui/screens/templates/templates_screen.h"
 
-#include "render/globeview.h"
-#include "render/overlay_feature_mapper.h"
+#include <QAction>
+#include <QStackedWidget>
+#include <QStatusBar>
+#include <QToolBar>
 
-#include "ui/debug_controls_dock.h"
-#include "ui/feature_details_dock.h"
-#include "ui/flight_plan_dock.h"
-#include "ui/search_dock.h"
+MainWindow::MainWindow(QWidget* parent)
+    : QMainWindow(parent)
+{
+    setWindowTitle("SX World Sphere");
+    setObjectName("mainWindow");
 
-#include <QDebug>
-#include <QVector>
-#include <QDockWidget>
+    setStyleSheet(R"(
+        QWidget#mainWindow {
+            background: #101419;
+        }
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
-  setupCentralGlobe();
-  setupDatabase();
-  setupDocks();
-  bindUiSignals();
+        QLabel#pageEyebrow, QLabel#cardEyebrow {
+            color: #70b8ff;
+            font-size: 11px;
+            font-weight: 700;
+        }
 
-  setWindowTitle("SX World Sphere");
+        QLabel#pageTitle {
+            color: #f2f5f8;
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        QLabel#pageSubtitle, QLabel#mutedText, QLabel#cardDescription {
+            color: #a9b4c0;
+            font-size: 13px;
+        }
+
+        QLabel#cardTitle, QLabel#sectionTitle {
+            color: #f2f5f8;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        QLabel#metricValue {
+            color: #8ed0ff;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        QFrame#navigationCard, QFrame#examplePanel, QFrame#emptyState {
+            background: #171d24;
+            border: 1px solid #2a3541;
+            border-radius: 10px;
+        }
+
+        QFrame#navigationCard:hover {
+            border: 1px solid #4f9ddd;
+            background: #1b2530;
+        }
+
+        QPushButton#primaryButton, QPushButton#cardAction {
+            background: #2f83c9;
+            color: #ffffff;
+            border: 1px solid #4d9dde;
+            border-radius: 5px;
+            padding: 7px 13px;
+        }
+
+        QPushButton#primaryButton:hover, QPushButton#cardAction:hover {
+            background: #3e9be5;
+        }
+
+        QPushButton#secondaryButton {
+            background: #1c252e;
+            color: #d4dde6;
+            border: 1px solid #3b4a58;
+            border-radius: 5px;
+            padding: 7px 13px;
+        }
+
+        QPushButton#secondaryButton:hover {
+            background: #273542;
+        }
+
+        QListWidget#templateList {
+            background: #151b21;
+            border: 1px solid #2a3541;
+            border-radius: 8px;
+            padding: 6px;
+        }
+
+        QListWidget#templateList::item {
+            padding: 10px 8px;
+            border-radius: 5px;
+        }
+
+        QListWidget#templateList::item:selected {
+            background: #245a83;
+            color: #ffffff;
+        }
+
+        QTableWidget#exampleTable, QTreeWidget {
+            border: 1px solid #2a3541;
+            gridline-color: #29343f;
+        }
+
+        QFrame#timelineRow {
+            background: #171d24;
+            border-bottom: 1px solid #29343f;
+            padding: 3px;
+        }
+
+        QToolBar#navigationBar {
+            background: #151b21;
+            border: 0;
+            border-bottom: 1px solid #2a3541;
+            spacing: 5px;
+            padding: 4px 8px;
+        }
+
+        QToolBar#navigationBar QToolButton {
+            color: #c9d5df;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+
+        QToolBar#navigationBar QToolButton:hover {
+            background: #273542;
+        }
+    )");
+
+    m_screenStack = new QStackedWidget(this);
+    m_screenStack->setObjectName("screenStack");
+    setCentralWidget(m_screenStack);
+
+    m_menuScreen = new MainMenuScreen(this);
+    m_startScreen = new StartScreen(this);
+    m_templatesScreen = new TemplatesScreen(this);
+    m_debugScreen = new DebugScreen(this, this);
+
+    m_screenStack->addWidget(m_menuScreen);
+    m_screenStack->addWidget(m_startScreen);
+    m_screenStack->addWidget(m_templatesScreen);
+    m_screenStack->addWidget(m_debugScreen);
+
+    connect(m_menuScreen, &MainMenuScreen::startRequested,
+            this, &MainWindow::showStartScreen);
+    connect(m_menuScreen, &MainMenuScreen::templatesRequested,
+            this, &MainWindow::showTemplatesScreen);
+    connect(m_menuScreen, &MainMenuScreen::debugRequested,
+            this, &MainWindow::showDebugScreen);
+
+    connect(m_startScreen, &StartScreen::menuRequested,
+            this, &MainWindow::showMenuScreen);
+    connect(m_startScreen, &StartScreen::templatesRequested,
+            this, &MainWindow::showTemplatesScreen);
+    connect(m_startScreen, &StartScreen::debugRequested,
+            this, &MainWindow::showDebugScreen);
+
+    connect(m_templatesScreen, &TemplatesScreen::menuRequested,
+            this, &MainWindow::showMenuScreen);
+
+    setupNavigation();
+    showMenuScreen();
 }
+
 MainWindow::~MainWindow() = default;
 
-void MainWindow::setupCentralGlobe() {
-  m_globe = new GlobeView(this);
-  setCentralWidget(m_globe);
-
- QVector<MarkerInstance> testMarkers;
-
-    MarkerInstance eddf;
-    eddf.localPosition = OverlayFeatureMapper::geoToSphere(50.0379, 8.5622);
-    eddf.size = 0.018f;
-    eddf.color = QVector4D(1.0f, 0.7f, 0.1f, 1.0f);
-    testMarkers.push_back(eddf);
-
-    MarkerInstance egll;
-    egll.localPosition = OverlayFeatureMapper::geoToSphere(51.4700, -0.4543);
-    egll.size = 0.018f;
-    egll.color = QVector4D(0.2f, 0.8f, 1.0f, 1.0f);
-    testMarkers.push_back(egll);
-
-    MarkerInstance kjfk;
-    kjfk.localPosition = OverlayFeatureMapper::geoToSphere(40.6413, -73.7781);
-    kjfk.size = 0.018f;
-    kjfk.color = QVector4D(1.0f, 0.2f, 0.2f, 1.0f);
-    testMarkers.push_back(kjfk);
-
-    m_globe->setAirportMarkers(testMarkers);
-
-}
-
-void MainWindow::setupDatabase()
+void MainWindow::setupNavigation()
 {
-    if (!m_lnmDb.openReadOnly("little_navmap_msfs24.sqlite")) {
-        qWarning() << "Could not open LNM database";
-        return;
-    }
+    m_navigationBar = addToolBar("Navigation");
+    m_navigationBar->setObjectName("navigationBar");
+    m_navigationBar->setMovable(false);
+    m_navigationBar->setToolButtonStyle(Qt::ToolButtonTextOnly);
 
-    auto db = m_lnmDb.db();
+    auto* homeAction = m_navigationBar->addAction("Menu");
+    auto* startAction = m_navigationBar->addAction("Start");
+    auto* templatesAction = m_navigationBar->addAction("Templates");
+    auto* debugAction = m_navigationBar->addAction("Debug");
 
-    m_airportRepo = std::make_unique<AirportRepository>(db);
-    m_overlayDataService =
-        std::make_unique<OverlayDataService>(m_airportRepo.get());
-
-    auto airportMarkers = m_overlayDataService->loadAirportMarkers(1000);
-    m_globe->setAirportMarkers(airportMarkers);
+    connect(homeAction, &QAction::triggered,
+            this, &MainWindow::showMenuScreen);
+    connect(startAction, &QAction::triggered,
+            this, &MainWindow::showStartScreen);
+    connect(templatesAction, &QAction::triggered,
+            this, &MainWindow::showTemplatesScreen);
+    connect(debugAction, &QAction::triggered,
+            this, &MainWindow::showDebugScreen);
 }
 
-void MainWindow::setupDocks() {
-  // Left: Flight plan
-  auto *flightPlanDockWidget = new QDockWidget(tr("Flight Plan"), this);
-  m_flightPlanDock = new FlightPlanDock(flightPlanDockWidget);
-  flightPlanDockWidget->setWidget(m_flightPlanDock);
-  flightPlanDockWidget->setFeatures(
-      QDockWidget::DockWidgetClosable |
-      QDockWidget::DockWidgetMovable |
-      QDockWidget::DockWidgetFloatable |
-      QDockWidget::DockWidgetVerticalTitleBar);
-  addDockWidget(Qt::LeftDockWidgetArea, flightPlanDockWidget);
-
-  // Right: Debug/render controls
-  auto *debugDockWidget = new QDockWidget(tr("Debug Controls"), this);
-  m_debugControlsDock = new DebugControlsDock(debugDockWidget);
-  debugDockWidget->setWidget(m_debugControlsDock);
-  debugDockWidget->setFeatures(
-      QDockWidget::DockWidgetClosable |
-      QDockWidget::DockWidgetMovable |
-      QDockWidget::DockWidgetFloatable |
-      QDockWidget::DockWidgetVerticalTitleBar);
-  addDockWidget(Qt::RightDockWidgetArea, debugDockWidget);
-
-  // Right: Search, tabbed with Debug Controls
-  auto *searchDockWidget = new QDockWidget(tr("Search"), this);
-  m_searchDock = new SearchDock(searchDockWidget);
-  searchDockWidget->setWidget(m_searchDock);
-  searchDockWidget->setFeatures(
-      QDockWidget::DockWidgetClosable |
-      QDockWidget::DockWidgetMovable |
-      QDockWidget::DockWidgetFloatable |
-      QDockWidget::DockWidgetVerticalTitleBar);
-  addDockWidget(Qt::RightDockWidgetArea, searchDockWidget);
-
-  tabifyDockWidget(debugDockWidget, searchDockWidget);
-  debugDockWidget->raise();
-
-  // Bottom or right: Feature details
-  auto *detailsDockWidget = new QDockWidget(tr("Feature Details"), this);
-  m_featureDetailsDock = new FeatureDetailsDock(detailsDockWidget);
-  detailsDockWidget->setWidget(m_featureDetailsDock);
-  detailsDockWidget->setFeatures(
-      QDockWidget::DockWidgetClosable |
-      QDockWidget::DockWidgetMovable |
-      QDockWidget::DockWidgetFloatable |
-      QDockWidget::DockWidgetVerticalTitleBar);
-  addDockWidget(Qt::BottomDockWidgetArea, detailsDockWidget);
+void MainWindow::showScreen(QWidget* screen)
+{
+    m_screenStack->setCurrentWidget(screen);
+    m_debugScreen->setDocksVisible(screen == m_debugScreen);
 }
 
-void MainWindow::bindUiSignals() {
-  // Render/debug controls -> GlobeView
-  connect(m_debugControlsDock, &DebugControlsDock::sunAngleChanged, m_globe,
-          &GlobeView::setSunAngleDegrees);
+void MainWindow::showMenuScreen()
+{
+    showScreen(m_menuScreen);
+    statusBar()->showMessage("Choose a workspace");
+}
 
-  connect(m_debugControlsDock, &DebugControlsDock::nightStrengthChanged,
-          m_globe, &GlobeView::setNightStrength);
+void MainWindow::showStartScreen()
+{
+    showScreen(m_startScreen);
+    statusBar()->showMessage("Start workspace");
+}
 
-  connect(m_debugControlsDock, &DebugControlsDock::twilightSoftnessChanged,
-          m_globe, &GlobeView::setTwilightSoftness);
+void MainWindow::showTemplatesScreen()
+{
+    showScreen(m_templatesScreen);
+    statusBar()->showMessage("UI templates and examples");
+}
 
-  // Layer toggles: for now debug only.
-  // Later these go into LayerManager.
-  connect(m_debugControlsDock, &DebugControlsDock::airportsVisibleChanged,
-      m_globe, &GlobeView::setAirportsVisible);
-          //[](bool visible) { qDebug() << "Airports visible:" << visible;
-
-  connect(m_debugControlsDock, &DebugControlsDock::waypointsVisibleChanged,
-          this,
-          [](bool visible) { qDebug() << "Waypoints visible:" << visible; });
-
-  connect(m_debugControlsDock, &DebugControlsDock::vorsVisibleChanged, this,
-          [](bool visible) { qDebug() << "VORs visible:" << visible; });
-
-  connect(m_debugControlsDock, &DebugControlsDock::ndbsVisibleChanged, this,
-          [](bool visible) { qDebug() << "NDBs visible:" << visible; });
-
-  connect(m_debugControlsDock, &DebugControlsDock::runwaysVisibleChanged, this,
-          [](bool visible) { qDebug() << "Runways visible:" << visible; });
-
-  // Search: for now mock behavior.
-  // Later this calls LnmQueryService.
-  connect(m_searchDock, &SearchDock::searchRequested, this,
-          [this](const QString &text, bool airports, bool waypoints, bool vors,
-                 bool ndbs) {
-            qDebug() << "Search requested:" << text << "airports=" << airports
-                     << "waypoints=" << waypoints << "vors=" << vors
-                     << "ndbs=" << ndbs;
-
-            m_searchDock->clearResults();
-
-            if (text.trimmed().isEmpty()) {
-              m_searchDock->setStatusText("Enter a search query.");
-              return;
-            }
-
-            // Mock results for now.
-            m_searchDock->addResult("AIRPORT EDDF - Frankfurt Main",
-                                    QVariant("airport:EDDF"));
-            m_searchDock->addResult("VOR FFM - Frankfurt", QVariant("vor:FFM"));
-            m_searchDock->addResult("WPT SOBRA", QVariant("waypoint:SOBRA"));
-
-            m_searchDock->setStatusText(
-                "Mock search results shown. DB binding comes next.");
-          });
-
-  connect(m_searchDock, &SearchDock::resultSelected, this,
-          [this](const QVariant &payload) {
-            const QString value = payload.toString();
-
-            qDebug() << "Search result selected:" << value;
-
-            m_featureDetailsDock->setTitleText("Selected Feature");
-            m_featureDetailsDock->setDetailsText(
-                "Payload: " + value +
-                "\n\n"
-                "Later this will load full airport/navaid/waypoint details.");
-          });
-
-  // Flight plan: for now mock behavior.
-  // Later this goes into RouteParser / FlightPlanService.
-  connect(
-      m_flightPlanDock, &FlightPlanDock::routeTextSubmitted, this,
-      [this](const QString &routeText) {
-        qDebug() << "Route submitted:" << routeText;
-
-        m_featureDetailsDock->setTitleText("Route Submitted");
-        m_featureDetailsDock->setDetailsText(
-            "Route string:\n" + routeText +
-            "\n\n"
-            "Later this will parse DCT, airways, fixes, SID/STAR/approach.");
-      });
+void MainWindow::showDebugScreen()
+{
+    showScreen(m_debugScreen);
+    statusBar()->showMessage("Debug globe workspace");
 }
