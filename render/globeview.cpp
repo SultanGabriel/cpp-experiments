@@ -18,6 +18,7 @@ GlobeView::GlobeView(QWidget* parent)
 
 GlobeView::~GlobeView() {
     makeCurrent();
+    m_overlay.cleanup();
     m_earth.cleanup();
     doneCurrent();
 }
@@ -47,6 +48,7 @@ void GlobeView::initializeGL()
     glEnable(GL_DEPTH_TEST);
 
     m_earth.initialize();
+    m_overlay.initialize();
 }
 
 void GlobeView::resizeGL(int w, int h)
@@ -63,7 +65,7 @@ void GlobeView::paintGL() {
     model.setToIdentity();
 
     // Keep this for now if your Earth alignment depends on it.
-    model.rotate(-90.0f, 0.0f, 1.0f, 0.0f);
+    //model.rotate(-90.0f, 0.0f, 1.0f, 0.0f);
 
     RenderContext ctx;
     ctx.projection = m_camera.projectionMatrix();
@@ -72,6 +74,7 @@ void GlobeView::paintGL() {
     ctx.cameraPos = m_camera.position();
 
     m_earth.render(ctx);
+    m_overlay.render(ctx);
 }
 
 void GlobeView::mouseReleaseEvent(QMouseEvent* event)
@@ -127,3 +130,14 @@ void GlobeView::wheelEvent(QWheelEvent* event)
     update();
 }
 
+void GlobeView::setAirportMarkers(const QVector<MarkerInstance>& markers)
+{
+    m_overlay.setMarkers(markers);
+    update();
+}
+
+void GlobeView::setAirportsVisible(bool visible)
+{
+    m_overlay.setAirportsVisible(visible);
+    update();
+}

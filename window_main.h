@@ -2,6 +2,11 @@
 
 #include <QMainWindow>
 
+#include "db/lnm_database.h"
+#include "db/airport_repository.h"
+#include "db/overlay_data_service.h"
+
+
 class GlobeView;
 class FlightPlanDock;
 class DebugControlsDock;
@@ -17,6 +22,7 @@ public:
 
 private:
     void setupCentralGlobe();
+    void setupDatabase();
     void setupDocks();
     void bindUiSignals();
 
@@ -27,4 +33,9 @@ private:
     DebugControlsDock* m_debugControlsDock = nullptr;
     SearchDock* m_searchDock = nullptr;
     FeatureDetailsDock* m_featureDetailsDock = nullptr;
+
+	LnmDatabase m_lnmDb;
+
+	std::unique_ptr<AirportRepository> m_airportRepo;
+	std::unique_ptr<OverlayDataService> m_overlayDataService;
 };

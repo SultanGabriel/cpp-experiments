@@ -1,17 +1,26 @@
 #include "airport_repository.h"
 
+#include <QSqlQuery>
+#include <QVariant>
+#include <QDebug>
+#include <QSqlError>
 
-Airport Aiport::getById(int id) {
-
-    return nullptr;
+AirportRepository::AirportRepository(QSqlDatabase db)
+    : m_db(std::move(db))
+{
 }
 
-QVector<Airport> Aiport::search(const QString& text, int limit = 50) {
-    QVector<Airport> out;
-
-
-    return out;
-}
+//Airport Airport::getById(int id) {
+//
+//    return nullptr;
+//}
+//
+//QVector<Airport> Airport::search(const QString& text, int limit = 50) {
+//    QVector<Airport> out;
+//
+//
+//    return out;
+//}
 
 
 QVector<Airport> AirportRepository::majorAirports(int limit)
@@ -29,12 +38,33 @@ QVector<Airport> AirportRepository::majorAirports(int limit)
         LIMIT :limit
     )SQL");
 
-    q.bindValue(":limit", limit);
+    q.bindValue(":limit", QVariant(limit));
     q.exec();
+
+	if (!q.exec()) {
+		qWarning() << "Airport query failed:" << q.lastError().text();
+		return out;
+	}
 
     while (q.next()) {
         out.push_back(mapRow(q));
     }
 
     return out;
+}
+Airport AirportRepository::mapRow(const QSqlQuery& q) const
+{
+    Airport a;
+    a.id = q.value("airport_id").toInt();
+    a.ident = q.value("ident").toString();
+    a.name = q.value("name").toString();
+    a.city = q.value("city").toString();
+    a.country = q.value("country").toString();
+    a.lat = q.value("laty").toDouble();
+    a.lon = q.value("lonx").toDouble();
+    a.altitudeFt = q.value("altitude").toInt();
+    a.runwayCount = q.value("num_runways").toInt();
+    a.approachCount = q.value("num_approach").toInt();
+    a.longestRunwayLengthFt = q.value("longest_runway_length").toInt();
+    return a;
 }

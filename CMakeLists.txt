@@ -32,6 +32,10 @@ add_executable (sx-world-sphere
   "render/earth_renderer.cpp" 
   "render/earth_renderer.h" 
   "render/render_context.h" 
+  "render/overlay_feature_mapper.h" 
+  "render/overlay_feature_mapper.cpp"
+  "render/overlay_renderer.cpp"
+  "render/overlay_renderer.h"
 
   "ui/flight_plan_dock.h"
   "ui/flight_plan_dock.cpp"
@@ -42,8 +46,20 @@ add_executable (sx-world-sphere
   "ui/feature_details_dock.h"
   "ui/feature_details_dock.cpp"
 
+  "db/lnm_database.cpp"
+  "db/lnm_database.h"
+  "db/airport_repository.cpp"
+  "db/airport_repository.h"
+
+  "db/overlay_data_service.h"
+  "db/overlay_data_service.cpp"
+
+  "domain/airport.h"
+  "domain/nav_features.h"
+  "domain/runway.h"
+
   "theme/qdarkstyle/darkstyle.qrc"
-)
+   "render/overlay_types.h")
 
 # Copy textures folder next to the built executable
 add_custom_command(TARGET sx-world-sphere POST_BUILD
@@ -53,6 +69,7 @@ add_custom_command(TARGET sx-world-sphere POST_BUILD
 )
 
 file(COPY shaders DESTINATION ${CMAKE_BINARY_DIR})
+file(COPY data/little_navmap_msfs24.sqlite DESTINATION ${CMAKE_BINARY_DIR})
 
 
 
@@ -62,10 +79,10 @@ endif()
 
 # TODO: Add tests and install targets if needed.
 
-find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets 3DCore 3DRender 3DInput 3DExtras)
+find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets Sql 3DCore 3DRender 3DInput 3DExtras )
 
 target_link_libraries(sx-world-sphere
-    Qt5::Core Qt5::Gui Qt5::Widgets
+    Qt5::Core Qt5::Gui Qt5::Widgets Qt5::Sql
     Qt5::3DCore Qt5::3DExtras
     Qt5::3DInput Qt5::3DRender
 )

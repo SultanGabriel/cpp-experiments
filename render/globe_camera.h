@@ -30,7 +30,7 @@ private:
     float m_distance = 3.0f;
 
     float m_minDistance = 1.05f;
-    float m_maxDistance = 12.0f;
+    float m_maxDistance = 9.0f;
 
     QVector3D m_target = QVector3D(0.0f, 0.0f, 0.0f);
 

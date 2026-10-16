@@ -9,7 +9,20 @@ void GlobeCamera::setAspect(float aspect)
 
 void GlobeCamera::orbit(float dx, float dy)
 {
-    float orbitSpeed = 0.18f + 0.04f * m_distance;
+    float zoomT = (m_distance - m_minDistance)
+                / (m_maxDistance - m_minDistance);
+
+    zoomT = std::clamp(zoomT, 0.0f, 1.0f);
+
+    // Non-linear curve:
+    // close = VERY slow
+    // far   = naturally faster
+    float curvedT = zoomT * zoomT;// *zoomT;
+
+    float minSpeed = 0.010f;
+    float maxSpeed = 0.50f;
+
+    float orbitSpeed = minSpeed + (maxSpeed - minSpeed) * curvedT;
 
     m_yaw   += dx * orbitSpeed;
     m_pitch += dy * orbitSpeed;
@@ -19,8 +32,10 @@ void GlobeCamera::orbit(float dx, float dy)
 
 void GlobeCamera::horizonDrag(float dx, float dy)
 {
-    m_cameraYawOffset -= dx * m_cameraYawOffsetSpeed;
-    m_horizonLook     -= dy * m_horizonSpeed;
+    float permission = horizonPermission();
+
+    m_cameraYawOffset -= dx * m_cameraYawOffsetSpeed * permission;
+    m_horizonLook     -= dy * m_horizonSpeed * permission;
 
     m_cameraYawOffset = std::clamp(m_cameraYawOffset, -90.0f, 90.0f);
     m_horizonLook     = std::clamp(m_horizonLook, 0.0f, 1.0f);
@@ -28,7 +43,7 @@ void GlobeCamera::horizonDrag(float dx, float dy)
 
 void GlobeCamera::zoom(float wheelSteps)
 {
-    float zoomFactor = std::pow(0.98f, wheelSteps);
+    float zoomFactor = std::pow(0.90f, wheelSteps);
 
     m_distance *= zoomFactor;
     m_distance = std::clamp(m_distance, m_minDistance, m_maxDistance);

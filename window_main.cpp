@@ -1,6 +1,8 @@
 #include "window_main.h"
 
+
 #include "render/globeview.h"
+#include "render/overlay_feature_mapper.h"
 
 #include "ui/debug_controls_dock.h"
 #include "ui/feature_details_dock.h"
@@ -8,10 +10,12 @@
 #include "ui/search_dock.h"
 
 #include <QDebug>
+#include <QVector>
 #include <QDockWidget>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
   setupCentralGlobe();
+  setupDatabase();
   setupDocks();
   bindUiSignals();
 
@@ -22,6 +26,46 @@ MainWindow::~MainWindow() = default;
 void MainWindow::setupCentralGlobe() {
   m_globe = new GlobeView(this);
   setCentralWidget(m_globe);
+
+ QVector<MarkerInstance> testMarkers;
+
+    MarkerInstance eddf;
+    eddf.localPosition = OverlayFeatureMapper::geoToSphere(50.0379, 8.5622);
+    eddf.size = 0.018f;
+    eddf.color = QVector4D(1.0f, 0.7f, 0.1f, 1.0f);
+    testMarkers.push_back(eddf);
+
+    MarkerInstance egll;
+    egll.localPosition = OverlayFeatureMapper::geoToSphere(51.4700, -0.4543);
+    egll.size = 0.018f;
+    egll.color = QVector4D(0.2f, 0.8f, 1.0f, 1.0f);
+    testMarkers.push_back(egll);
+
+    MarkerInstance kjfk;
+    kjfk.localPosition = OverlayFeatureMapper::geoToSphere(40.6413, -73.7781);
+    kjfk.size = 0.018f;
+    kjfk.color = QVector4D(1.0f, 0.2f, 0.2f, 1.0f);
+    testMarkers.push_back(kjfk);
+
+    m_globe->setAirportMarkers(testMarkers);
+
+}
+
+void MainWindow::setupDatabase()
+{
+    if (!m_lnmDb.openReadOnly("little_navmap_msfs24.sqlite")) {
+        qWarning() << "Could not open LNM database";
+        return;
+    }
+
+    auto db = m_lnmDb.db();
+
+    m_airportRepo = std::make_unique<AirportRepository>(db);
+    m_overlayDataService =
+        std::make_unique<OverlayDataService>(m_airportRepo.get());
+
+    auto airportMarkers = m_overlayDataService->loadAirportMarkers(1000);
+    m_globe->setAirportMarkers(airportMarkers);
 }
 
 void MainWindow::setupDocks() {
@@ -70,8 +114,9 @@ void MainWindow::bindUiSignals() {
 
   // Layer toggles: for now debug only.
   // Later these go into LayerManager.
-  connect(m_debugControlsDock, &DebugControlsDock::airportsVisibleChanged, this,
-          [](bool visible) { qDebug() << "Airports visible:" << visible; });
+  connect(m_debugControlsDock, &DebugControlsDock::airportsVisibleChanged,
+      m_globe, &GlobeView::setAirportsVisible);
+          //[](bool visible) { qDebug() << "Airports visible:" << visible;
 
   connect(m_debugControlsDock, &DebugControlsDock::waypointsVisibleChanged,
           this,

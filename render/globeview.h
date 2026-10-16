@@ -15,6 +15,7 @@
 
 #include "globe_camera.h"
 #include "earth_renderer.h"
+#include "overlay_renderer.h"
 //#include "sx-textures.h"
 
 class GlobeView : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
@@ -27,6 +28,9 @@ public:
     void setSunAngleDegrees(int degrees);
     void setNightStrength(int value);
     void setTwilightSoftness(int value);
+
+	void setAirportMarkers(const QVector<MarkerInstance>& markers);
+	void setAirportsVisible(bool visible);
 
 protected:
     void initializeGL() override;
@@ -42,6 +46,7 @@ protected:
 private:
 	GlobeCamera m_camera;
     EarthRenderer m_earth;
+    OverlayRenderer m_overlay;
 
 	QPoint m_lastMouse;
 	bool m_leftDragging = false;
