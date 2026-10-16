@@ -44,6 +44,76 @@ MainWindow::MainWindow(QWidget* parent)
             font-weight: 700;
         }
 
+        QLabel#templateHeroTitle {
+            color: #f2f5f8;
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        QLabel#templateStatValue {
+            color: #8ed0ff;
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        QLabel#templateNumber {
+            color: #70b8ff;
+            background: #1d3549;
+            border: 1px solid #315b78;
+            border-radius: 17px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        QLabel#templateRowMeta {
+            color: #70b8ff;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        QFrame#templateHero {
+            background: #172431;
+            border: 1px solid #31536d;
+            border-radius: 12px;
+        }
+
+        QFrame#templateStat {
+            background: #1b2d3c;
+            border: 1px solid #2b4b62;
+            border-radius: 7px;
+            min-width: 136px;
+        }
+
+        QFrame#templateListRow {
+            background: #171d24;
+            border: 1px solid #2a3541;
+            border-radius: 9px;
+        }
+
+        QFrame#templateListRow:hover {
+            background: #1b2530;
+            border: 1px solid #4f9ddd;
+        }
+
+        QScrollArea#templateScroll {
+            background: transparent;
+            border: 0;
+        }
+
+        QPushButton#templateOpenAction {
+            background: #1c252e;
+            color: #d4dde6;
+            border: 1px solid #3b4a58;
+            border-radius: 5px;
+            padding: 7px 16px;
+        }
+
+        QPushButton#templateOpenAction:hover {
+            background: #2f83c9;
+            color: #ffffff;
+            border: 1px solid #4d9dde;
+        }
+
         QFrame#wizardShell {
             background: #121922;
             border: 1px solid #2a3541;
@@ -96,6 +166,24 @@ MainWindow::MainWindow(QWidget* parent)
             color: #8ed0ff;
             font-size: 13px;
             font-weight: 600;
+        }
+
+        QPlainTextEdit#worldBuilderLog {
+            background: #11171d;
+            border: 1px solid #2a3541;
+            color: #a9c6d9;
+            font-family: Consolas, monospace;
+            padding: 8px;
+        }
+
+        QTabWidget#worldBuilderTabs::pane {
+            border: 1px solid #2a3541;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        QTabWidget#worldBuilderTabs QTabBar::tab {
+            padding: 8px 13px;
         }
 
         QLabel#metricValue {
@@ -156,7 +244,7 @@ MainWindow::MainWindow(QWidget* parent)
             color: #ffffff;
         }
 
-        QTableWidget#exampleTable, QTreeWidget {
+        QTableWidget#exampleTable, QTableView#exampleTable, QTreeWidget {
             border: 1px solid #2a3541;
             gridline-color: #29343f;
         }

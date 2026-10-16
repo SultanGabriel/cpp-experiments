@@ -2,11 +2,13 @@
 #include <QSqlDatabase>
 #include <QString>
 
+#include "sqlite_database.h"
+
 class LnmDatabase {
 public:
     bool openReadOnly(const QString& path);
     QSqlDatabase db() const;
 
 private:
-    QString m_connectionName = "lnm_db";
+    SqliteDatabase m_database{"lnm_db"};
 };

@@ -1,6 +1,5 @@
 #include "templates_screen.h"
 
-#include "ui/components/navigation_card.h"
 #include "ui/screens/templates/pages/dashboard_page.h"
 #include "ui/screens/templates/pages/data_gallery_page.h"
 #include "ui/screens/templates/pages/empty_workspace_page.h"
@@ -10,15 +9,18 @@
 #include "ui/screens/templates/pages/player_company_creation_page.h"
 #include "ui/screens/templates/pages/search_details_page.h"
 #include "ui/screens/templates/pages/settings_page.h"
+#include "ui/screens/templates/pages/world_builder_page.h"
 #include "ui/screens/templates/template_page.h"
 
-#include <QGridLayout>
+#include <QFrame>
 #include <QHBoxLayout>
-#include <iterator>
 #include <QLabel>
+#include <QScrollArea>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QVBoxLayout>
+
+#include <iterator>
 
 namespace {
 
@@ -46,7 +48,9 @@ constexpr TemplateDescription templateDescriptions[] = {
     {"08 / presentation patterns", "Data presentation gallery",
      "The same data compared as tables, cards, trees, and more."},
     {"09 / save creation", "Pilot and company setup",
-     "A complete mocked creation wizard with an optional company stage."}
+     "A complete mocked creation wizard with an optional company stage."},
+    {"10 / world authoring", "World database builder",
+     "Preview LNM data, edit game definitions, and generate a separate world.db."}
 };
 
 } // namespace
@@ -70,7 +74,8 @@ TemplatesScreen::TemplatesScreen(QWidget* parent)
         new SettingsPage(m_templateStack),
         new PanelLabPage(m_templateStack),
         new DataGalleryPage(m_templateStack),
-        new PlayerCompanyCreationPage(m_templateStack)
+        new PlayerCompanyCreationPage(m_templateStack),
+        new WorldBuilderPage(m_templateStack)
     };
 
     for (int i = 0; i < m_pages.size(); ++i) {
@@ -100,8 +105,8 @@ QWidget* TemplatesScreen::makeGalleryPage()
 {
     auto* page = new QWidget();
     auto* root = new QVBoxLayout(page);
-    root->setContentsMargins(52, 42, 52, 42);
-    root->setSpacing(12);
+    root->setContentsMargins(42, 30, 42, 30);
+    root->setSpacing(18);
 
     auto* header = new QHBoxLayout();
     auto* titleBlock = new QVBoxLayout();
@@ -127,29 +132,161 @@ QWidget* TemplatesScreen::makeGalleryPage()
     header->addLayout(titleBlock, 1);
     header->addWidget(menuButton, 0, Qt::AlignTop);
 
-    auto* cards = new QGridLayout();
-    cards->setContentsMargins(0, 24, 0, 0);
-    cards->setHorizontalSpacing(16);
-    cards->setVerticalSpacing(16);
-
-    for (int i = 0; i < static_cast<int>(std::size(templateDescriptions)); ++i) {
-        const auto& item = templateDescriptions[i];
-        auto* card = new NavigationCard(
-            item.eyebrow,
-            item.title,
-            item.description,
-            "Open full page",
-            page);
-        cards->addWidget(card, i / 2, i % 2);
-        connect(card, &NavigationCard::activated,
-                this, [this, i]() {
-                    openPage(i);
-                });
-    }
-
     root->addLayout(header);
-    root->addLayout(cards);
-    root->addStretch();
+
+    auto* scroll = new QScrollArea(page);
+    scroll->setObjectName("templateScroll");
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    auto* content = new QWidget(scroll);
+    content->setObjectName("templateContent");
+    content->setMinimumWidth(680);
+
+    auto* contentLayout = new QVBoxLayout(content);
+    contentLayout->setContentsMargins(0, 0, 8, 12);
+    contentLayout->setSpacing(24);
+
+    auto* hero = new QFrame(content);
+    hero->setObjectName("templateHero");
+    auto* heroLayout = new QHBoxLayout(hero);
+    heroLayout->setContentsMargins(24, 22, 24, 22);
+    heroLayout->setSpacing(24);
+
+    auto* heroCopy = new QVBoxLayout();
+    heroCopy->setSpacing(6);
+
+    auto* heroEyebrow = new QLabel("A SMALL LIBRARY OF BIG IDEAS", hero);
+    heroEyebrow->setObjectName("pageEyebrow");
+    auto* heroTitle = new QLabel("Start with the shape of the experience", hero);
+    heroTitle->setObjectName("templateHeroTitle");
+    heroTitle->setWordWrap(true);
+    auto* heroDescription = new QLabel(
+        "Use these pages as working references. Pick a foundation, borrow a pattern, and keep the parts that make sense for the product.",
+        hero);
+    heroDescription->setObjectName("pageSubtitle");
+    heroDescription->setWordWrap(true);
+
+    heroCopy->addWidget(heroEyebrow);
+    heroCopy->addWidget(heroTitle);
+    heroCopy->addWidget(heroDescription);
+
+    auto* heroAction = new QPushButton("Open the blank workspace", hero);
+    heroAction->setObjectName("primaryButton");
+    heroAction->setCursor(Qt::PointingHandCursor);
+    heroAction->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    heroCopy->addSpacing(8);
+    heroCopy->addWidget(heroAction, 0, Qt::AlignLeft);
+
+    auto* stats = new QVBoxLayout();
+    stats->setSpacing(10);
+
+    auto addStat = [hero](QVBoxLayout* layout, const QString& value, const QString& label) {
+        auto* block = new QFrame(hero);
+        block->setObjectName("templateStat");
+        auto* blockLayout = new QVBoxLayout(block);
+        blockLayout->setContentsMargins(14, 10, 14, 10);
+        blockLayout->setSpacing(1);
+
+        auto* valueLabel = new QLabel(value, block);
+        valueLabel->setObjectName("templateStatValue");
+        auto* labelLabel = new QLabel(label, block);
+        labelLabel->setObjectName("mutedText");
+        blockLayout->addWidget(valueLabel);
+        blockLayout->addWidget(labelLabel);
+        layout->addWidget(block);
+    };
+
+    addStat(stats, "10", "reference pages");
+    addStat(stats, "03", "library sections");
+    addStat(stats, "∞", "ways to combine them");
+
+    heroLayout->addLayout(heroCopy, 1);
+    heroLayout->addLayout(stats, 0);
+    contentLayout->addWidget(hero);
+
+    auto addSection = [this, content, contentLayout](const QString& title,
+                                                       const QString& description,
+                                                       int first,
+                                                       int count) {
+        auto* section = new QWidget(content);
+        auto* sectionLayout = new QVBoxLayout(section);
+        sectionLayout->setContentsMargins(0, 0, 0, 0);
+        sectionLayout->setSpacing(8);
+
+        auto* sectionHeader = new QHBoxLayout();
+        sectionHeader->setContentsMargins(2, 0, 2, 0);
+        auto* sectionTitle = new QLabel(title, section);
+        sectionTitle->setObjectName("sectionTitle");
+        auto* sectionDescription = new QLabel(description, section);
+        sectionDescription->setObjectName("mutedText");
+        sectionDescription->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        sectionDescription->setWordWrap(true);
+        sectionHeader->addWidget(sectionTitle);
+        sectionHeader->addWidget(sectionDescription, 1, Qt::AlignRight);
+        sectionLayout->addLayout(sectionHeader);
+
+        for (int i = first; i < first + count; ++i) {
+            const auto& item = templateDescriptions[i];
+            auto* row = new QFrame(section);
+            row->setObjectName("templateListRow");
+            row->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+
+            auto* rowLayout = new QHBoxLayout(row);
+            rowLayout->setContentsMargins(16, 12, 16, 12);
+            rowLayout->setSpacing(14);
+
+            auto* number = new QLabel(QString("%1").arg(i + 1, 2, 10, QChar('0')), row);
+            number->setObjectName("templateNumber");
+            number->setAlignment(Qt::AlignCenter);
+            number->setFixedWidth(34);
+
+            auto* textLayout = new QVBoxLayout();
+            textLayout->setContentsMargins(0, 0, 0, 0);
+            textLayout->setSpacing(2);
+            auto* meta = new QLabel(item.eyebrow, row);
+            meta->setObjectName("templateRowMeta");
+            auto* rowTitle = new QLabel(item.title, row);
+            rowTitle->setObjectName("cardTitle");
+            auto* rowDescription = new QLabel(item.description, row);
+            rowDescription->setObjectName("cardDescription");
+            rowDescription->setWordWrap(true);
+            textLayout->addWidget(meta);
+            textLayout->addWidget(rowTitle);
+            textLayout->addWidget(rowDescription);
+
+            auto* openButton = new QPushButton("Open", row);
+            openButton->setObjectName("templateOpenAction");
+            openButton->setCursor(Qt::PointingHandCursor);
+            openButton->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+
+            rowLayout->addWidget(number);
+            rowLayout->addLayout(textLayout, 1);
+            rowLayout->addWidget(openButton, 0, Qt::AlignVCenter);
+            sectionLayout->addWidget(row);
+
+            connect(openButton, &QPushButton::clicked,
+                    this, [this, i]() {
+                        openPage(i);
+                    });
+        }
+
+        contentLayout->addWidget(section);
+    };
+
+    addSection("Foundations", "Start with the basic building blocks", 0, 4);
+    addSection("Product surfaces", "Patterns for everyday application work", 4, 4);
+    addSection("Authoring & saves", "The more complete workflows", 8, 2);
+
+    contentLayout->addStretch();
+    scroll->setWidget(content);
+    root->addWidget(scroll, 1);
+
+    connect(heroAction, &QPushButton::clicked,
+            this, [this]() {
+                openPage(0);
+            });
 
     connect(menuButton, &QPushButton::clicked,
             this, &TemplatesScreen::menuRequested);
