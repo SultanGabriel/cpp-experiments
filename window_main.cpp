@@ -73,21 +73,33 @@ void MainWindow::setupDocks() {
   auto *flightPlanDockWidget = new QDockWidget(tr("Flight Plan"), this);
   m_flightPlanDock = new FlightPlanDock(flightPlanDockWidget);
   flightPlanDockWidget->setWidget(m_flightPlanDock);
-  flightPlanDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  flightPlanDockWidget->setFeatures(
+      QDockWidget::DockWidgetClosable |
+      QDockWidget::DockWidgetMovable |
+      QDockWidget::DockWidgetFloatable |
+      QDockWidget::DockWidgetVerticalTitleBar);
   addDockWidget(Qt::LeftDockWidgetArea, flightPlanDockWidget);
 
   // Right: Debug/render controls
   auto *debugDockWidget = new QDockWidget(tr("Debug Controls"), this);
   m_debugControlsDock = new DebugControlsDock(debugDockWidget);
   debugDockWidget->setWidget(m_debugControlsDock);
-  debugDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  debugDockWidget->setFeatures(
+      QDockWidget::DockWidgetClosable |
+      QDockWidget::DockWidgetMovable |
+      QDockWidget::DockWidgetFloatable |
+      QDockWidget::DockWidgetVerticalTitleBar);
   addDockWidget(Qt::RightDockWidgetArea, debugDockWidget);
 
   // Right: Search, tabbed with Debug Controls
   auto *searchDockWidget = new QDockWidget(tr("Search"), this);
   m_searchDock = new SearchDock(searchDockWidget);
   searchDockWidget->setWidget(m_searchDock);
-  searchDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  searchDockWidget->setFeatures(
+      QDockWidget::DockWidgetClosable |
+      QDockWidget::DockWidgetMovable |
+      QDockWidget::DockWidgetFloatable |
+      QDockWidget::DockWidgetVerticalTitleBar);
   addDockWidget(Qt::RightDockWidgetArea, searchDockWidget);
 
   tabifyDockWidget(debugDockWidget, searchDockWidget);
@@ -97,7 +109,11 @@ void MainWindow::setupDocks() {
   auto *detailsDockWidget = new QDockWidget(tr("Feature Details"), this);
   m_featureDetailsDock = new FeatureDetailsDock(detailsDockWidget);
   detailsDockWidget->setWidget(m_featureDetailsDock);
-  detailsDockWidget->setFeatures(QDockWidget::AllDockWidgetFeatures);
+  detailsDockWidget->setFeatures(
+      QDockWidget::DockWidgetClosable |
+      QDockWidget::DockWidgetMovable |
+      QDockWidget::DockWidgetFloatable |
+      QDockWidget::DockWidgetVerticalTitleBar);
   addDockWidget(Qt::BottomDockWidgetArea, detailsDockWidget);
 }
 

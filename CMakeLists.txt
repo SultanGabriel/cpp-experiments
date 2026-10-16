@@ -1,7 +1,7 @@
 ﻿# CMakeList.txt : CMake project for sx-world-sphere, include source and define
 # project specific logic here.
 #
-cmake_minimum_required (VERSION 3.10)
+cmake_minimum_required (VERSION 3.21)
 
 # Enable Hot Reload for MSVC compilers if supported.
 if (POLICY CMP0141)
@@ -79,10 +79,20 @@ endif()
 
 # TODO: Add tests and install targets if needed.
 
-find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets Sql 3DCore 3DRender 3DInput 3DExtras )
+find_package(Qt6 REQUIRED COMPONENTS
+  Core
+  Gui
+  Widgets
+  Sql
+  OpenGL
+  OpenGLWidgets
+)
 
 target_link_libraries(sx-world-sphere
-    Qt5::Core Qt5::Gui Qt5::Widgets Qt5::Sql
-    Qt5::3DCore Qt5::3DExtras
-    Qt5::3DInput Qt5::3DRender
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Sql
+    Qt6::OpenGL
+    Qt6::OpenGLWidgets
 )
