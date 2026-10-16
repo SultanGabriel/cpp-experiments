@@ -3,11 +3,13 @@
 #include "airport_repository.h"
 #include "sqlite_database.h"
 
+#include <QHash>
 #include <QDateTime>
 #include <QFileInfo>
 #include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QtMath>
 #include <QUuid>
 
 #include <functional>
@@ -35,6 +37,337 @@ QString worldAirportId(const Airport& airport)
 {
     const QString ident = airport.ident.trimmed().toUpper();
     return ident.isEmpty() ? QString("lnm_%1").arg(airport.id) : ident;
+}
+
+struct AirportProfileData {
+    QString role;
+    QString airportClass;
+    QString gameFitBand;
+    double marketSize = 0.0;
+    double cargoScore = 0.0;
+    double infrastructureScore = 0.0;
+    double instrumentScore = 0.0;
+    double accessScore = 0.0;
+    double remoteScore = 0.0;
+    double logisticsScore = 0.0;
+    double flightCapabilityScore = 0.0;
+    double distinctivenessScore = 0.0;
+    double dataCompletenessScore = 0.0;
+    int gameFitScore = 0;
+    bool hasHardRunway = false;
+    bool hasInstrumentApproach = false;
+    bool hasPrecisionApproach = false;
+    bool hasVerticalGuidance = false;
+};
+
+double normalized(double value, double maximum)
+{
+    return qBound(0.0, maximum <= 0.0 ? 0.0 : (value / maximum) * 100.0, 100.0);
+}
+
+AirportProfileData makeAirportProfile(const Airport& airport)
+{
+    AirportProfileData profile;
+    profile.hasHardRunway = airport.hardRunwayCount > 0;
+    profile.hasInstrumentApproach = airport.approachCount > 0;
+    profile.hasPrecisionApproach = airport.ilsCount > 0 || airport.runwayEndIlsCount > 0;
+    profile.hasVerticalGuidance = airport.runwayEndVasiCount > 0;
+
+    const double runwayScore = qMax(
+        normalized(airport.longestRunwayLengthFt, 8000.0),
+        normalized(airport.longestRunwayWidthFt, 200.0));
+    const double hardSurfaceScore = profile.hasHardRunway ? 100.0 : 0.0;
+    const double fuelScore = (airport.hasAvgas ? 50.0 : 0.0)
+        + (airport.hasJetFuel ? 50.0 : 0.0);
+    const double serviceScore = qBound(
+        0.0,
+        (airport.hasTowerObject ? 35.0 : 0.0)
+            + normalized(airport.communicationCount, 8.0) * 0.35
+            + (airport.hasUnicom ? 15.0 : 0.0)
+            + (airport.hasAtis || airport.hasAwos || airport.hasAsos ? 15.0 : 0.0),
+        100.0);
+    profile.accessScore = qBound(
+        0.0,
+        runwayScore * 0.45 + hardSurfaceScore * 0.20
+            + fuelScore * 0.20 + serviceScore * 0.15,
+        100.0);
+
+    const double cargoCapacity = normalized(airport.parkingCargoCount, 10.0);
+    const double gateCapacity = normalized(airport.parkingGateCount, 50.0);
+    const double rampCapacity = normalized(airport.parkingRampCount, 40.0);
+    const double movementInfrastructure = qBound(
+        0.0,
+        normalized(airport.taxiPathCount, 100.0) * 0.55
+            + normalized(airport.apronCount, 8.0) * 0.45,
+        100.0);
+    profile.logisticsScore = qBound(
+        0.0,
+        cargoCapacity * 0.40 + gateCapacity * 0.20 + rampCapacity * 0.15
+            + normalized(airport.jetwayCount, 20.0) * 0.10
+            + movementInfrastructure * 0.10
+            + normalized(airport.startCount, 30.0) * 0.05,
+        100.0);
+
+    profile.instrumentScore = qBound(
+        0.0,
+        normalized(airport.approachCount, 20.0) * 0.35
+            + normalized(airport.ilsCount, 6.0) * 0.30
+            + normalized(airport.runwayEndIlsCount, 6.0) * 0.15
+            + normalized(airport.runwayEndVasiCount, 12.0) * 0.10
+            + normalized(airport.runwayLightCount, 8.0) * 0.10,
+        100.0);
+    profile.flightCapabilityScore = qBound(
+        0.0,
+        profile.accessScore * 0.55 + profile.instrumentScore * 0.45,
+        100.0);
+
+    profile.infrastructureScore = qBound(
+        0.0,
+        normalized(airport.runwayCount, 4.0) * 0.20
+            + normalized(airport.taxiPathCount, 100.0) * 0.20
+            + normalized(airport.apronCount, 8.0) * 0.15
+            + normalized(airport.parkingGateCount + airport.parkingRampCount, 60.0) * 0.20
+            + normalized(airport.communicationCount, 8.0) * 0.10
+            + (airport.runwayLightCount > 0 ? 7.5 : 0.0)
+            + (airport.hasTowerObject ? 7.5 : 0.0),
+        100.0);
+    profile.remoteScore = qBound(
+        0.0,
+        100.0 - profile.infrastructureScore * 0.65 - profile.accessScore * 0.35,
+        100.0);
+    profile.distinctivenessScore = qBound(
+        0.0,
+        20.0
+            + (airport.waterRunwayCount > 0 ? 25.0 : 0.0)
+            + (airport.softRunwayCount > 0 ? 15.0 : 0.0)
+            + (airport.helipadCount > 0 ? 15.0 : 0.0)
+            + (airport.isMilitary ? 15.0 : 0.0)
+            + (airport.isAddon ? 10.0 : 0.0),
+        100.0);
+
+    profile.dataCompletenessScore = qBound(
+        0.0,
+        (airport.ident.trimmed().isEmpty() ? 0.0 : 20.0)
+            + (airport.name.trimmed().isEmpty() ? 0.0 : 15.0)
+            + (airport.region.trimmed().isEmpty() ? 0.0 : 10.0)
+            + (airport.city.trimmed().isEmpty() ? 0.0 : 5.0)
+            + (airport.country.trimmed().isEmpty() ? 0.0 : 5.0)
+            + (airport.lat == 0.0 && airport.lon == 0.0 ? 0.0 : 20.0)
+            + (airport.longestRunwayLengthFt > 0 ? 15.0 : 0.0)
+            + (airport.runwayCount > 0 ? 10.0 : 0.0),
+        100.0);
+
+    profile.cargoScore = qBound(
+        0.10,
+        (cargoCapacity / 100.0) * 0.55
+            + (runwayScore / 100.0) * 0.30
+            + (airport.hasJetFuel ? 0.10 : 0.0)
+            + (airport.hasTowerObject ? 0.05 : 0.0),
+        1.0);
+    profile.marketSize = qBound(
+        0.25,
+        0.35 + (static_cast<double>(airport.longestRunwayLengthFt) / 4500.0)
+            + (static_cast<double>(airport.runwayCount) * 0.035),
+        1.0);
+
+    profile.gameFitScore = qBound(
+        0,
+        qRound(profile.accessScore * 0.20
+               + profile.logisticsScore * 0.30
+               + profile.infrastructureScore * 0.20
+               + profile.flightCapabilityScore * 0.15
+               + profile.distinctivenessScore * 0.10
+               + profile.dataCompletenessScore * 0.05),
+        100);
+    if (profile.gameFitScore >= 90) {
+        profile.gameFitBand = "major_logistics_hub";
+    } else if (profile.gameFitScore >= 75) {
+        profile.gameFitBand = "strong_game_location";
+    } else if (profile.gameFitScore >= 55) {
+        profile.gameFitBand = "viable_regional_location";
+    } else if (profile.gameFitScore >= 30) {
+        profile.gameFitBand = "specialist_or_remote_location";
+    } else {
+        profile.gameFitBand = "low_priority_flavour_location";
+    }
+
+    if (airport.isMilitary) {
+        profile.role = "military";
+    } else if (airport.helipadCount > 0 && airport.runwayCount == 0) {
+        profile.role = "helicopter";
+    } else if (airport.parkingCargoCount > 0 && airport.longestRunwayLengthFt >= 5000) {
+        profile.role = "cargo";
+    } else if (airport.parkingGateCount >= 20 || airport.jetwayCount >= 5
+               || (profile.hasPrecisionApproach && airport.longestRunwayLengthFt >= 7000)) {
+        profile.role = "hub";
+    } else if (airport.runwayCount <= 1 && airport.longestRunwayLengthFt < 3500
+               && airport.parkingGateCount == 0 && airport.parkingCargoCount == 0) {
+        profile.role = "remote";
+    } else if (airport.parkingGateCount > 0 || airport.parkingRampCount > 5) {
+        profile.role = "regional";
+    } else {
+        profile.role = "general_aviation";
+    }
+
+    if (airport.longestRunwayLengthFt >= 8000 || airport.parkingGateCount >= 50
+        || airport.runwayCount >= 3) {
+        profile.airportClass = "major";
+    } else if (airport.longestRunwayLengthFt >= 5000 || airport.parkingGateCount >= 15
+               || airport.runwayCount >= 2) {
+        profile.airportClass = "large";
+    } else if (airport.longestRunwayLengthFt >= 3000
+               || airport.parkingGateCount + airport.parkingRampCount >= 5) {
+        profile.airportClass = "medium";
+    } else {
+        profile.airportClass = "small";
+    }
+
+    return profile;
+}
+
+QString worldProfileSelectColumns(bool hasTowerObject)
+{
+    return QStringLiteral(
+               "a.id AS airport_id, a.source_airport_id, a.ident, a.icao, a.iata, a.name, a.city, a.state, "
+               "a.country, a.region, a.lat, a.lon, a.altitude_ft, a.is_closed, a.runway_count, "
+               "a.hard_runway_count, a.soft_runway_count, a.water_runway_count, a.runway_light_count, "
+               "a.runway_end_closed_count, a.runway_end_vasi_count, a.runway_end_als_count, "
+               "a.longest_runway_length_ft, a.longest_runway_width_ft, a.longest_runway_surface, "
+               "a.approach_count, a.ils_count, a.parking_cargo_count, a.parking_gate_count, "
+               "a.jetway_count, a.helipad_count, a.apron_count, a.taxi_path_count, a.start_count, "
+               "a.communication_count, a.lnm_rating, a.has_avgas, a.has_jetfuel, %1, "
+               "a.has_atis, a.has_awos, a.has_asos, a.has_unicom, a.is_military, a.is_addon, a.is_3d, "
+               "p.airport_role, p.airport_class, p.has_hard_runway, p.has_instrument_approach, "
+               "p.has_precision_approach, p.has_vertical_guidance, p.market_size, p.cargo_score, "
+               "p.infrastructure_score, p.instrument_score, p.access_score, p.remote_score, "
+               "p.logistics_score, p.flight_capability_score, p.distinctiveness_score, "
+               "p.data_completeness_score, p.game_fit_score, p.game_fit_band, "
+               "p.game_fit_version, p.profile_seed")
+        .arg(hasTowerObject ? QStringLiteral("a.has_tower_object")
+                            : QStringLiteral("0 AS has_tower_object"));
+}
+
+QString worldProfileWhereClause(const WorldProfileQuery& query)
+{
+    QString clause = " FROM airport a INNER JOIN airport_profile p ON p.airport_id = a.id WHERE 1 = 1";
+    if (!query.text.trimmed().isEmpty()) {
+        clause += " AND (a.ident LIKE :search COLLATE NOCASE"
+                  " OR a.name LIKE :search COLLATE NOCASE"
+                  " OR a.city LIKE :search COLLATE NOCASE"
+                  " OR a.country LIKE :search COLLATE NOCASE"
+                  " OR a.region LIKE :search COLLATE NOCASE"
+                  " OR p.airport_role LIKE :search COLLATE NOCASE"
+                  " OR p.airport_class LIKE :search COLLATE NOCASE)";
+    }
+    if (!query.role.trimmed().isEmpty()) {
+        clause += " AND p.airport_role = :role COLLATE NOCASE";
+    }
+    if (!query.airportClass.trimmed().isEmpty()) {
+        clause += " AND p.airport_class = :airportClass COLLATE NOCASE";
+    }
+    clause += " AND p.game_fit_score >= :minGameFitScore";
+    return clause;
+}
+
+void bindWorldProfileQuery(QSqlQuery& sql, const WorldProfileQuery& query)
+{
+    if (!query.text.trimmed().isEmpty()) {
+        sql.bindValue(":search", "%" + query.text.trimmed() + "%");
+    }
+    if (!query.role.trimmed().isEmpty()) {
+        sql.bindValue(":role", query.role.trimmed());
+    }
+    if (!query.airportClass.trimmed().isEmpty()) {
+        sql.bindValue(":airportClass", query.airportClass.trimmed());
+    }
+    sql.bindValue(":minGameFitScore", query.minGameFitScore);
+}
+
+QString worldProfileSortColumn(const QString& key)
+{
+    static const QHash<QString, QString> columns = {
+        {"ident", "a.ident"},
+        {"role", "p.airport_role"},
+        {"class", "p.airport_class"},
+        {"fit", "p.game_fit_score"},
+        {"cargo", "p.cargo_score"},
+        {"market", "p.market_size"},
+        {"runways", "a.runway_count"},
+        {"approaches", "a.approach_count"}
+    };
+    return columns.value(key, QStringLiteral("a.ident"));
+}
+
+WorldAirportProfile mapWorldProfile(const QSqlQuery& query)
+{
+    WorldAirportProfile profile;
+    profile.airportId = query.value("airport_id").toString();
+    profile.sourceAirportId = query.value("source_airport_id").toInt();
+    profile.ident = query.value("ident").toString();
+    profile.icao = query.value("icao").toString();
+    profile.iata = query.value("iata").toString();
+    profile.name = query.value("name").toString();
+    profile.city = query.value("city").toString();
+    profile.state = query.value("state").toString();
+    profile.country = query.value("country").toString();
+    profile.region = query.value("region").toString();
+    profile.lat = query.value("lat").toDouble();
+    profile.lon = query.value("lon").toDouble();
+    profile.altitudeFt = query.value("altitude_ft").toInt();
+    profile.isClosed = query.value("is_closed").toInt() != 0;
+    profile.runwayCount = query.value("runway_count").toInt();
+    profile.hardRunwayCount = query.value("hard_runway_count").toInt();
+    profile.softRunwayCount = query.value("soft_runway_count").toInt();
+    profile.waterRunwayCount = query.value("water_runway_count").toInt();
+    profile.runwayLightCount = query.value("runway_light_count").toInt();
+    profile.runwayEndClosedCount = query.value("runway_end_closed_count").toInt();
+    profile.runwayEndVasiCount = query.value("runway_end_vasi_count").toInt();
+    profile.runwayEndAlsCount = query.value("runway_end_als_count").toInt();
+    profile.longestRunwayLengthFt = query.value("longest_runway_length_ft").toInt();
+    profile.longestRunwayWidthFt = query.value("longest_runway_width_ft").toInt();
+    profile.longestRunwaySurface = query.value("longest_runway_surface").toString();
+    profile.approachCount = query.value("approach_count").toInt();
+    profile.ilsCount = query.value("ils_count").toInt();
+    profile.parkingCargoCount = query.value("parking_cargo_count").toInt();
+    profile.parkingGateCount = query.value("parking_gate_count").toInt();
+    profile.jetwayCount = query.value("jetway_count").toInt();
+    profile.helipadCount = query.value("helipad_count").toInt();
+    profile.apronCount = query.value("apron_count").toInt();
+    profile.taxiPathCount = query.value("taxi_path_count").toInt();
+    profile.startCount = query.value("start_count").toInt();
+    profile.communicationCount = query.value("communication_count").toInt();
+    profile.lnmRating = query.value("lnm_rating").toInt();
+    profile.hasAvgas = query.value("has_avgas").toInt() != 0;
+    profile.hasJetFuel = query.value("has_jetfuel").toInt() != 0;
+    profile.hasTowerObject = query.value("has_tower_object").toInt() != 0;
+    profile.hasAtis = query.value("has_atis").toInt() != 0;
+    profile.hasAwos = query.value("has_awos").toInt() != 0;
+    profile.hasAsos = query.value("has_asos").toInt() != 0;
+    profile.hasUnicom = query.value("has_unicom").toInt() != 0;
+    profile.isMilitary = query.value("is_military").toInt() != 0;
+    profile.isAddon = query.value("is_addon").toInt() != 0;
+    profile.is3d = query.value("is_3d").toInt() != 0;
+    profile.role = query.value("airport_role").toString();
+    profile.airportClass = query.value("airport_class").toString();
+    profile.hasHardRunway = query.value("has_hard_runway").toInt() != 0;
+    profile.hasInstrumentApproach = query.value("has_instrument_approach").toInt() != 0;
+    profile.hasPrecisionApproach = query.value("has_precision_approach").toInt() != 0;
+    profile.hasVerticalGuidance = query.value("has_vertical_guidance").toInt() != 0;
+    profile.marketSize = query.value("market_size").toDouble();
+    profile.cargoScore = query.value("cargo_score").toDouble();
+    profile.infrastructureScore = query.value("infrastructure_score").toDouble();
+    profile.instrumentScore = query.value("instrument_score").toDouble();
+    profile.accessScore = query.value("access_score").toDouble();
+    profile.remoteScore = query.value("remote_score").toDouble();
+    profile.logisticsScore = query.value("logistics_score").toDouble();
+    profile.flightCapabilityScore = query.value("flight_capability_score").toDouble();
+    profile.distinctivenessScore = query.value("distinctiveness_score").toDouble();
+    profile.dataCompletenessScore = query.value("data_completeness_score").toDouble();
+    profile.gameFitScore = query.value("game_fit_score").toInt();
+    profile.gameFitBand = query.value("game_fit_band").toString();
+    profile.gameFitVersion = query.value("game_fit_version").toInt();
+    profile.profileSeed = query.value("profile_seed").toLongLong();
+    return profile;
 }
 
 bool prepareAndBind(QSqlQuery& query,
@@ -109,6 +442,169 @@ QStringList WorldBuilderService::queryAirportLocations(const QString& sourcePath
 
     AirportRepository repository(source.database());
     return repository.distinctAirportLocations(error);
+}
+
+WorldProfilePage WorldBuilderService::queryWorldProfiles(
+    const QString& worldPath,
+    const WorldProfileQuery& options,
+    QString* error) const
+{
+    WorldProfilePage page;
+    SqliteDatabase world(connectionName("world_profile_query"));
+    if (!world.open(worldPath, SqliteDatabase::OpenMode::ReadOnly, error)) {
+        return page;
+    }
+
+    const int pageSize = qBound(1, options.pageSize, 500);
+    const int pageIndex = qMax(0, options.page);
+    const int offset = pageIndex * pageSize;
+    const QString where = worldProfileWhereClause(options);
+
+    QSqlQuery countQuery(world.database());
+    if (!countQuery.prepare("SELECT COUNT(*)" + where)) {
+        if (error) {
+            *error = countQuery.lastError().text();
+        }
+        return page;
+    }
+    bindWorldProfileQuery(countQuery, options);
+    if (!countQuery.exec() || !countQuery.next()) {
+        if (error) {
+            *error = countQuery.lastError().text();
+        }
+        return page;
+    }
+    page.totalCount = countQuery.value(0).toInt();
+
+    bool hasTowerObjectColumn = false;
+    QSqlQuery columnQuery(world.database());
+    if (!columnQuery.exec("PRAGMA table_info(airport)")) {
+        if (error) {
+            *error = columnQuery.lastError().text();
+        }
+        return page;
+    }
+    while (columnQuery.next()) {
+        if (columnQuery.value(1).toString().compare(
+                QStringLiteral("has_tower_object"), Qt::CaseInsensitive) == 0) {
+            hasTowerObjectColumn = true;
+            break;
+        }
+    }
+
+    QSqlQuery dataQuery(world.database());
+    const QString dataSql = QString("SELECT %1")
+        .arg(worldProfileSelectColumns(hasTowerObjectColumn))
+        + where
+        + QString(" ORDER BY %1 %2, a.id ASC LIMIT :pageLimit OFFSET :pageOffset")
+              .arg(worldProfileSortColumn(options.sortKey),
+                   options.sortDescending ? QStringLiteral("DESC") : QStringLiteral("ASC"));
+    if (!dataQuery.prepare(dataSql)) {
+        if (error) {
+            *error = dataQuery.lastError().text();
+        }
+        return {};
+    }
+    bindWorldProfileQuery(dataQuery, options);
+    dataQuery.bindValue(":pageLimit", pageSize);
+    dataQuery.bindValue(":pageOffset", offset);
+    if (!dataQuery.exec()) {
+        if (error) {
+            *error = dataQuery.lastError().text();
+        }
+        return {};
+    }
+
+    page.profiles.reserve(pageSize);
+    while (dataQuery.next()) {
+        page.profiles.push_back(mapWorldProfile(dataQuery));
+    }
+    return page;
+}
+
+bool WorldBuilderService::updateWorldProfile(const QString& worldPath,
+                                             const WorldAirportProfile& profile,
+                                             QString* error) const
+{
+    const QFileInfo worldInfo(worldPath);
+    if (!worldInfo.exists() || !worldInfo.isFile()) {
+        if (error) {
+            *error = QStringLiteral("The selected world database does not exist.");
+        }
+        return false;
+    }
+
+    SqliteDatabase world(connectionName("world_profile_update"));
+    if (!world.open(worldPath, SqliteDatabase::OpenMode::ReadWriteCreate, error)) {
+        return false;
+    }
+    if (!world.transaction(error)) {
+        return false;
+    }
+
+    QSqlQuery query(world.database());
+    if (!query.prepare(
+            "UPDATE airport_profile SET "
+            "airport_role = :airportRole, airport_class = :airportClass, "
+            "has_hard_runway = :hasHardRunway, has_instrument_approach = :hasInstrumentApproach, "
+            "has_precision_approach = :hasPrecisionApproach, has_vertical_guidance = :hasVerticalGuidance, "
+            "market_size = :marketSize, cargo_score = :cargoScore, "
+            "infrastructure_score = :infrastructureScore, instrument_score = :instrumentScore, "
+            "access_score = :accessScore, remote_score = :remoteScore, logistics_score = :logisticsScore, "
+            "flight_capability_score = :flightCapabilityScore, distinctiveness_score = :distinctivenessScore, "
+            "data_completeness_score = :dataCompletenessScore, game_fit_score = :gameFitScore, "
+            "game_fit_band = :gameFitBand "
+            "WHERE airport_id = :airportId")) {
+        if (error) {
+            *error = query.lastError().text();
+        }
+        world.rollback();
+        return false;
+    }
+    query.bindValue(":airportRole", profile.role);
+    query.bindValue(":airportClass", profile.airportClass);
+    query.bindValue(":hasHardRunway", profile.hasHardRunway ? 1 : 0);
+    query.bindValue(":hasInstrumentApproach", profile.hasInstrumentApproach ? 1 : 0);
+    query.bindValue(":hasPrecisionApproach", profile.hasPrecisionApproach ? 1 : 0);
+    query.bindValue(":hasVerticalGuidance", profile.hasVerticalGuidance ? 1 : 0);
+    query.bindValue(":marketSize", profile.marketSize);
+    query.bindValue(":cargoScore", profile.cargoScore);
+    query.bindValue(":infrastructureScore", profile.infrastructureScore);
+    query.bindValue(":instrumentScore", profile.instrumentScore);
+    query.bindValue(":accessScore", profile.accessScore);
+    query.bindValue(":remoteScore", profile.remoteScore);
+    query.bindValue(":logisticsScore", profile.logisticsScore);
+    query.bindValue(":flightCapabilityScore", profile.flightCapabilityScore);
+    query.bindValue(":distinctivenessScore", profile.distinctivenessScore);
+    query.bindValue(":dataCompletenessScore", profile.dataCompletenessScore);
+    query.bindValue(":gameFitScore", qBound(0, profile.gameFitScore, 100));
+    query.bindValue(":gameFitBand", profile.gameFitBand);
+    query.bindValue(":airportId", profile.airportId);
+    if (!query.exec()) {
+        if (error) {
+            *error = query.lastError().text();
+        }
+        world.rollback();
+        return false;
+    }
+
+    if (query.numRowsAffected() == 0) {
+        QSqlQuery existence(world.database());
+        existence.prepare("SELECT 1 FROM airport_profile WHERE airport_id = :airportId");
+        existence.bindValue(":airportId", profile.airportId);
+        if (!existence.exec() || !existence.next()) {
+            if (error) {
+                *error = QStringLiteral("The airport profile was not found.");
+            }
+            world.rollback();
+            return false;
+        }
+    }
+    if (!world.commit(error)) {
+        world.rollback();
+        return false;
+    }
+    return true;
 }
 
 WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) const
@@ -244,6 +740,7 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
             communication_count INTEGER NOT NULL,
             has_avgas INTEGER NOT NULL,
             has_jetfuel INTEGER NOT NULL,
+            has_tower_object INTEGER NOT NULL,
             has_atis INTEGER NOT NULL,
             has_awos INTEGER NOT NULL,
             has_asos INTEGER NOT NULL,
@@ -255,8 +752,25 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
         ))SQL",
         R"SQL(CREATE TABLE airport_profile (
             airport_id TEXT PRIMARY KEY,
+            airport_role TEXT NOT NULL,
+            airport_class TEXT NOT NULL,
+            has_hard_runway INTEGER NOT NULL,
+            has_instrument_approach INTEGER NOT NULL,
+            has_precision_approach INTEGER NOT NULL,
+            has_vertical_guidance INTEGER NOT NULL,
             market_size REAL NOT NULL,
             cargo_score REAL NOT NULL,
+            infrastructure_score REAL NOT NULL,
+            instrument_score REAL NOT NULL,
+            access_score REAL NOT NULL,
+            remote_score REAL NOT NULL,
+            logistics_score REAL NOT NULL,
+            flight_capability_score REAL NOT NULL,
+            distinctiveness_score REAL NOT NULL,
+            data_completeness_score REAL NOT NULL,
+            game_fit_score INTEGER NOT NULL,
+            game_fit_band TEXT NOT NULL,
+            game_fit_version INTEGER NOT NULL,
             profile_seed INTEGER NOT NULL
         ))SQL",
         R"SQL(CREATE TABLE commodity (
@@ -298,7 +812,7 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
             metadata,
             "INSERT INTO world_metadata "
             "(id, world_id, schema_version, content_version, source_version, created_at) "
-            "VALUES (1, :worldId, 2, :contentVersion, :sourceVersion, :createdAt)",
+            "VALUES (1, :worldId, 4, :contentVersion, :sourceVersion, :createdAt)",
             [&](QSqlQuery& query) {
                 query.bindValue(":worldId", options.worldId);
                 query.bindValue(":contentVersion", options.contentVersion);
@@ -358,16 +872,7 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
         usedAirportIds.insert(airportId);
 
         const quint64 seed = stableHash(airportId);
-        const double marketSize = qBound(
-            0.25,
-            0.35 + (static_cast<double>(airport.longestRunwayLengthFt) / 4500.0)
-                + (static_cast<double>(airport.runwayCount) * 0.035),
-            1.0);
-        const double cargoScore = qBound(
-            0.10,
-            (static_cast<double>(airport.longestRunwayLengthFt) / 3500.0) * 0.7
-                + (static_cast<double>(airport.runwayCount) * 0.05),
-            1.0);
+        const AirportProfileData profile = makeAirportProfile(airport);
         const qint64 profileSeed = static_cast<qint64>(seed & 0x7fffffffffffffffULL);
 
         if (!prepareAndBind(
@@ -382,7 +887,7 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
                 "parking_gate_count, parking_ramp_count, parking_cargo_count, "
                 "military_cargo_parking_count, military_combat_parking_count, apron_count, "
                 "taxi_path_count, helipad_count, jetway_count, start_count, communication_count, "
-                "has_avgas, has_jetfuel, has_atis, has_awos, has_asos, has_unicom, "
+                "has_avgas, has_jetfuel, has_tower_object, has_atis, has_awos, has_asos, has_unicom, "
                 "is_military, is_addon, is_3d, lnm_rating) "
                 "VALUES ("
                 ":id, :sourceAirportId, :ident, :isClosed, :icao, :iata, :faa, :localCode, :name, :city, :state, :country, :region, "
@@ -393,7 +898,7 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
                 ":approachCount, :ilsCount, :parkingGateCount, :parkingRampCount, :parkingCargoCount, "
                 ":militaryCargoParkingCount, :militaryCombatParkingCount, :apronCount, :taxiPathCount, "
                 ":helipadCount, :jetwayCount, :startCount, :communicationCount, :hasAvgas, :hasJetFuel, "
-                ":hasAtis, :hasAwos, :hasAsos, :hasUnicom, :isMilitary, :isAddon, :is3d, :lnmRating)",
+                ":hasTowerObject, :hasAtis, :hasAwos, :hasAsos, :hasUnicom, :isMilitary, :isAddon, :is3d, :lnmRating)",
                 [&](QSqlQuery& query) {
                     query.bindValue(":id", airportId);
                     query.bindValue(":sourceAirportId", airport.id);
@@ -439,6 +944,7 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
                     query.bindValue(":communicationCount", airport.communicationCount);
                     query.bindValue(":hasAvgas", airport.hasAvgas ? 1 : 0);
                     query.bindValue(":hasJetFuel", airport.hasJetFuel ? 1 : 0);
+                    query.bindValue(":hasTowerObject", airport.hasTowerObject ? 1 : 0);
                     query.bindValue(":hasAtis", airport.hasAtis ? 1 : 0);
                     query.bindValue(":hasAwos", airport.hasAwos ? 1 : 0);
                     query.bindValue(":hasAsos", airport.hasAsos ? 1 : 0);
@@ -454,12 +960,41 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
 
         if (!prepareAndBind(
                 profileQuery,
-                "INSERT INTO airport_profile (airport_id, market_size, cargo_score, profile_seed) "
-                "VALUES (:airportId, :marketSize, :cargoScore, :profileSeed)",
+                "INSERT INTO airport_profile ("
+                "airport_id, airport_role, airport_class, has_hard_runway, "
+                "has_instrument_approach, has_precision_approach, has_vertical_guidance, "
+                "market_size, cargo_score, infrastructure_score, instrument_score, "
+                "access_score, remote_score, logistics_score, flight_capability_score, "
+                "distinctiveness_score, data_completeness_score, game_fit_score, "
+                "game_fit_band, game_fit_version, profile_seed) "
+                "VALUES ("
+                ":airportId, :airportRole, :airportClass, :hasHardRunway, "
+                ":hasInstrumentApproach, :hasPrecisionApproach, :hasVerticalGuidance, "
+                ":marketSize, :cargoScore, :infrastructureScore, :instrumentScore, "
+                ":accessScore, :remoteScore, :logisticsScore, :flightCapabilityScore, "
+                ":distinctivenessScore, :dataCompletenessScore, :gameFitScore, "
+                ":gameFitBand, :gameFitVersion, :profileSeed)",
                 [&](QSqlQuery& query) {
                     query.bindValue(":airportId", airportId);
-                    query.bindValue(":marketSize", marketSize);
-                    query.bindValue(":cargoScore", cargoScore);
+                    query.bindValue(":airportRole", profile.role);
+                    query.bindValue(":airportClass", profile.airportClass);
+                    query.bindValue(":hasHardRunway", profile.hasHardRunway ? 1 : 0);
+                    query.bindValue(":hasInstrumentApproach", profile.hasInstrumentApproach ? 1 : 0);
+                    query.bindValue(":hasPrecisionApproach", profile.hasPrecisionApproach ? 1 : 0);
+                    query.bindValue(":hasVerticalGuidance", profile.hasVerticalGuidance ? 1 : 0);
+                    query.bindValue(":marketSize", profile.marketSize);
+                    query.bindValue(":cargoScore", profile.cargoScore);
+                    query.bindValue(":infrastructureScore", profile.infrastructureScore);
+                    query.bindValue(":instrumentScore", profile.instrumentScore);
+                    query.bindValue(":accessScore", profile.accessScore);
+                    query.bindValue(":remoteScore", profile.remoteScore);
+                    query.bindValue(":logisticsScore", profile.logisticsScore);
+                    query.bindValue(":flightCapabilityScore", profile.flightCapabilityScore);
+                    query.bindValue(":distinctivenessScore", profile.distinctivenessScore);
+                    query.bindValue(":dataCompletenessScore", profile.dataCompletenessScore);
+                    query.bindValue(":gameFitScore", profile.gameFitScore);
+                    query.bindValue(":gameFitBand", profile.gameFitBand);
+                    query.bindValue(":gameFitVersion", 1);
                     query.bindValue(":profileSeed", profileSeed);
                 },
                 &error)) {
@@ -471,10 +1006,10 @@ WorldBuildResult WorldBuilderService::build(const WorldBuildOptions& options) co
              ++commodityIndex) {
             const auto& commodity = commodityDefinitions.at(commodityIndex);
             const double variation = static_cast<double>((seed >> (commodityIndex * 8)) & 0xff) / 255.0;
-            const double targetStock = commodity.targetStock * marketSize;
+            const double targetStock = commodity.targetStock * profile.marketSize;
             const double supplyRate = targetStock / 24.0 * (0.75 + variation * 0.45);
             const double demandRate = targetStock / 24.0 * (0.70 + (1.0 - variation) * 0.50);
-            const double spread = 0.035 + (1.0 - cargoScore) * 0.06;
+            const double spread = 0.035 + (1.0 - profile.cargoScore) * 0.06;
 
             if (!prepareAndBind(
                     marketProfileQuery,

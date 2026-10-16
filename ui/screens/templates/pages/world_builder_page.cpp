@@ -10,16 +10,20 @@
 #include <QDir>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFile>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QList>
+#include <QPair>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
@@ -27,7 +31,9 @@
 #include <QSignalBlocker>
 #include <QSortFilterProxyModel>
 #include <QSpinBox>
+#include <QScrollArea>
 #include <QStandardItemModel>
+#include <QSplitter>
 #include <QTabWidget>
 #include <QTableView>
 #include <QTableWidget>
@@ -73,6 +79,65 @@ enum AirportColumn {
     TowerColumn,
     AirportColumnCount
 };
+
+enum WorldProfileColumn {
+    ProfileAirportColumn = 0,
+    ProfileIdentColumn,
+    ProfileLocationColumn,
+    ProfileRoleColumn,
+    ProfileClassColumn,
+    ProfileFitColumn,
+    ProfileCargoColumn,
+    ProfileRunwaysColumn,
+    ProfileApproachesColumn,
+    ProfileSurfaceColumn,
+    WorldProfileColumnCount
+};
+
+QStringList worldProfileHeaders()
+{
+    return {"Airport", "Ident", "City / region", "Role", "Class", "Game fit",
+            "Cargo", "Runways", "Approaches", "Longest surface"};
+}
+
+QString readableProfileToken(QString value)
+{
+    value.replace('_', ' ');
+    if (!value.isEmpty()) {
+        value[0] = value[0].toUpper();
+    }
+    return value;
+}
+
+QString profileBandForScore(int score)
+{
+    if (score >= 90) {
+        return QStringLiteral("major_logistics_hub");
+    }
+    if (score >= 75) {
+        return QStringLiteral("strong_game_location");
+    }
+    if (score >= 55) {
+        return QStringLiteral("viable_regional_location");
+    }
+    if (score >= 30) {
+        return QStringLiteral("specialist_or_remote_location");
+    }
+    return QStringLiteral("low_priority_flavour_location");
+}
+
+QString worldProfileSortKeyForColumn(int column)
+{
+    switch (column) {
+    case ProfileRoleColumn: return QStringLiteral("role");
+    case ProfileClassColumn: return QStringLiteral("class");
+    case ProfileFitColumn: return QStringLiteral("fit");
+    case ProfileCargoColumn: return QStringLiteral("cargo");
+    case ProfileRunwaysColumn: return QStringLiteral("runways");
+    case ProfileApproachesColumn: return QStringLiteral("approaches");
+    default: return QStringLiteral("ident");
+    }
+}
 
 QStringList airportHeaders()
 {
@@ -848,6 +913,285 @@ QWidget* WorldBuilderPage::makeRecipesTab()
     return tab;
 }
 
+QWidget* WorldBuilderPage::makeWorldProfilesTab()
+{
+    auto* tab = new QWidget(this);
+    auto* layout = new QVBoxLayout(tab);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(10);
+
+    auto* heading = new QHBoxLayout();
+    auto* title = new QLabel("World profile inspector", tab);
+    title->setObjectName("sectionTitle");
+    auto* explanation = new QLabel(
+        "Browse the canonical airport profiles generated in world.db. Little Navmap facts stay read-only; the fields on the right are game-facing tuning values that can be changed and saved.",
+        tab);
+    explanation->setObjectName("mutedText");
+    explanation->setWordWrap(true);
+    heading->addWidget(title);
+    heading->addSpacing(12);
+    heading->addWidget(explanation, 1);
+
+    auto* sourcePanel = TemplateHelpers::makePanel(tab);
+    auto* sourceLayout = new QHBoxLayout(sourcePanel);
+    sourceLayout->setContentsMargins(14, 10, 14, 10);
+    sourceLayout->setSpacing(8);
+    sourceLayout->addWidget(new QLabel("Saved world", sourcePanel));
+    m_profileWorldPath = new QLineEdit("world.db", sourcePanel);
+    m_profileWorldPath->setClearButtonEnabled(true);
+    m_profileWorldPath->setPlaceholderText("Path to a generated world.db");
+    auto* browseWorld = new QPushButton("...", sourcePanel);
+    browseWorld->setObjectName("secondaryButton");
+    browseWorld->setToolTip("Choose a generated world database");
+    auto* loadWorld = new QPushButton("Load world", sourcePanel);
+    loadWorld->setObjectName("primaryButton");
+    sourceLayout->addWidget(m_profileWorldPath, 1);
+    sourceLayout->addWidget(browseWorld);
+    sourceLayout->addWidget(loadWorld);
+
+    auto* filtersPanel = TemplateHelpers::makePanel(tab);
+    auto* filters = new QGridLayout(filtersPanel);
+    filters->setContentsMargins(14, 10, 14, 10);
+    filters->setHorizontalSpacing(10);
+    filters->setVerticalSpacing(8);
+    m_profileSearch = new QLineEdit(filtersPanel);
+    m_profileSearch->setPlaceholderText("Search ident, airport, city, country, region, role, or class...");
+    m_profileRoleFilter = new QComboBox(filtersPanel);
+    m_profileRoleFilter->addItem("All roles", "");
+    m_profileRoleFilter->addItem("Hub", "hub");
+    m_profileRoleFilter->addItem("Cargo", "cargo");
+    m_profileRoleFilter->addItem("Regional", "regional");
+    m_profileRoleFilter->addItem("General aviation", "general_aviation");
+    m_profileRoleFilter->addItem("Remote", "remote");
+    m_profileRoleFilter->addItem("Military", "military");
+    m_profileRoleFilter->addItem("Helicopter", "helicopter");
+    m_profileClassFilter = new QComboBox(filtersPanel);
+    m_profileClassFilter->addItem("All classes", "");
+    m_profileClassFilter->addItem("Small", "small");
+    m_profileClassFilter->addItem("Medium", "medium");
+    m_profileClassFilter->addItem("Large", "large");
+    m_profileClassFilter->addItem("Major", "major");
+    m_profileMinFit = new QSpinBox(filtersPanel);
+    m_profileMinFit->setRange(0, 100);
+    m_profileMinFit->setSuffix(" fit min");
+    m_profilePageSize = new QSpinBox(filtersPanel);
+    m_profilePageSize->setRange(25, 500);
+    m_profilePageSize->setSingleStep(25);
+    m_profilePageSize->setValue(100);
+    m_profilePageSize->setSuffix(" rows / page");
+    auto* searchProfiles = new QPushButton("Search", filtersPanel);
+    searchProfiles->setObjectName("primaryButton");
+    auto* clearProfiles = new QPushButton("Clear filters", filtersPanel);
+    clearProfiles->setObjectName("secondaryButton");
+    auto* refreshProfiles = new QPushButton("Refresh", filtersPanel);
+    refreshProfiles->setObjectName("secondaryButton");
+
+    filters->addWidget(new QLabel("Search", filtersPanel), 0, 0);
+    filters->addWidget(m_profileSearch, 0, 1, 1, 3);
+    filters->addWidget(new QLabel("Role", filtersPanel), 0, 4);
+    filters->addWidget(m_profileRoleFilter, 0, 5);
+    filters->addWidget(new QLabel("Class", filtersPanel), 1, 0);
+    filters->addWidget(m_profileClassFilter, 1, 1);
+    filters->addWidget(m_profileMinFit, 1, 2);
+    filters->addWidget(new QLabel("Page size", filtersPanel), 1, 3);
+    filters->addWidget(m_profilePageSize, 1, 4);
+    auto* filterActions = new QHBoxLayout();
+    filterActions->setContentsMargins(0, 0, 0, 0);
+    filterActions->setSpacing(6);
+    filterActions->addWidget(searchProfiles);
+    filterActions->addWidget(clearProfiles);
+    filterActions->addWidget(refreshProfiles);
+    filters->addLayout(filterActions, 1, 5);
+
+    auto* splitter = new QSplitter(Qt::Horizontal, tab);
+    splitter->setChildrenCollapsible(false);
+
+    auto* tablePanel = TemplateHelpers::makePanel(splitter);
+    auto* tableLayout = new QVBoxLayout(tablePanel);
+    tableLayout->setContentsMargins(12, 12, 12, 12);
+    tableLayout->setSpacing(8);
+    m_profileTable = new QTableWidget(tablePanel);
+    m_profileTable->setObjectName("exampleTable");
+    m_profileTable->setColumnCount(WorldProfileColumnCount);
+    m_profileTable->setHorizontalHeaderLabels(worldProfileHeaders());
+    m_profileTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_profileTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_profileTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_profileTable->setAlternatingRowColors(true);
+    m_profileTable->verticalHeader()->setVisible(false);
+    m_profileTable->horizontalHeader()->setSectionsClickable(true);
+    m_profileTable->horizontalHeader()->setSortIndicatorShown(true);
+    m_profileTable->horizontalHeader()->setSortIndicator(
+        m_profileSortColumn,
+        m_profileSortDescending ? Qt::DescendingOrder : Qt::AscendingOrder);
+    m_profileTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_profileTable->horizontalHeader()->setSectionResizeMode(ProfileAirportColumn, QHeaderView::Stretch);
+    m_profileTable->horizontalHeader()->setSectionResizeMode(ProfileLocationColumn, QHeaderView::Stretch);
+    m_profilePageStatus = new QLabel("No world loaded", tablePanel);
+    m_profilePageStatus->setObjectName("wizardStatus");
+    auto* pageControls = new QHBoxLayout();
+    m_previousProfilePage = new QPushButton("‹ Previous", tablePanel);
+    m_previousProfilePage->setObjectName("secondaryButton");
+    m_nextProfilePage = new QPushButton("Next ›", tablePanel);
+    m_nextProfilePage->setObjectName("secondaryButton");
+    pageControls->addWidget(m_previousProfilePage);
+    pageControls->addWidget(m_profilePageStatus, 1);
+    pageControls->addWidget(m_nextProfilePage);
+    tableLayout->addWidget(m_profileTable, 1);
+    tableLayout->addLayout(pageControls);
+
+    auto* inspectorPanel = TemplateHelpers::makePanel(splitter);
+    auto* inspectorLayout = new QVBoxLayout(inspectorPanel);
+    inspectorLayout->setContentsMargins(16, 14, 16, 14);
+    inspectorLayout->setSpacing(8);
+    m_profileDetailTitle = new QLabel("Select an airport profile", inspectorPanel);
+    m_profileDetailTitle->setObjectName("sectionTitle");
+    m_profileSourceSummary = new QLabel(
+        "Load a generated world.db and select a row to inspect its source facts and game-facing profile.",
+        inspectorPanel);
+    m_profileSourceSummary->setObjectName("mutedText");
+    m_profileSourceSummary->setWordWrap(true);
+    inspectorLayout->addWidget(m_profileDetailTitle);
+    inspectorLayout->addWidget(m_profileSourceSummary);
+
+    auto* inspectorScroll = new QScrollArea(inspectorPanel);
+    inspectorScroll->setWidgetResizable(true);
+    inspectorScroll->setFrameShape(QFrame::NoFrame);
+    auto* inspectorContent = new QWidget(inspectorScroll);
+    auto* inspectorForm = new QFormLayout(inspectorContent);
+    inspectorForm->setContentsMargins(2, 8, 8, 8);
+    inspectorForm->setHorizontalSpacing(12);
+    inspectorForm->setVerticalSpacing(8);
+
+    auto makeScore = [inspectorContent](double maximum, double step) {
+        auto* spin = new QDoubleSpinBox(inspectorContent);
+        spin->setRange(0.0, maximum);
+        spin->setDecimals(2);
+        spin->setSingleStep(step);
+        return spin;
+    };
+    auto makeChoice = [inspectorContent](const QList<QPair<QString, QString>>& choices) {
+        auto* combo = new QComboBox(inspectorContent);
+        for (const auto& choice : choices) {
+            combo->addItem(choice.first, choice.second);
+        }
+        return combo;
+    };
+
+    m_profileRoleEditor = makeChoice({
+        {"Hub", "hub"}, {"Cargo", "cargo"}, {"Regional", "regional"},
+        {"General aviation", "general_aviation"}, {"Remote", "remote"},
+        {"Military", "military"}, {"Helicopter", "helicopter"}
+    });
+    m_profileClassEditor = makeChoice({
+        {"Small", "small"}, {"Medium", "medium"}, {"Large", "large"}, {"Major", "major"}
+    });
+    m_profileMarketEditor = makeScore(1.0, 0.05);
+    m_profileCargoEditor = makeScore(1.0, 0.05);
+    m_profileInfrastructureEditor = makeScore(100.0, 1.0);
+    m_profileInstrumentScoreEditor = makeScore(100.0, 1.0);
+    m_profileAccessEditor = makeScore(100.0, 1.0);
+    m_profileRemoteEditor = makeScore(100.0, 1.0);
+    m_profileLogisticsEditor = makeScore(100.0, 1.0);
+    m_profileFlightEditor = makeScore(100.0, 1.0);
+    m_profileDistinctivenessEditor = makeScore(100.0, 1.0);
+    m_profileCompletenessEditor = makeScore(100.0, 1.0);
+    m_profileFitEditor = new QSpinBox(inspectorContent);
+    m_profileFitEditor->setRange(0, 100);
+    m_profileFitEditor->setSuffix(" / 100");
+    m_profileHardRunwayEditor = new QCheckBox("Hard runway", inspectorContent);
+    m_profileInstrumentEditor = new QCheckBox("Instrument approach", inspectorContent);
+    m_profilePrecisionEditor = new QCheckBox("Precision approach", inspectorContent);
+    m_profileVerticalGuidanceEditor = new QCheckBox("Vertical guidance", inspectorContent);
+
+    inspectorForm->addRow("Role", m_profileRoleEditor);
+    inspectorForm->addRow("Airport class", m_profileClassEditor);
+    inspectorForm->addRow("Market size", m_profileMarketEditor);
+    inspectorForm->addRow("Cargo score", m_profileCargoEditor);
+    inspectorForm->addRow("Game fit", m_profileFitEditor);
+    inspectorForm->addRow("Signals", m_profileHardRunwayEditor);
+    inspectorForm->addRow(QString(), m_profileInstrumentEditor);
+    inspectorForm->addRow(QString(), m_profilePrecisionEditor);
+    inspectorForm->addRow(QString(), m_profileVerticalGuidanceEditor);
+    inspectorForm->addRow("Infrastructure", m_profileInfrastructureEditor);
+    inspectorForm->addRow("Instrument score", m_profileInstrumentScoreEditor);
+    inspectorForm->addRow("Access score", m_profileAccessEditor);
+    inspectorForm->addRow("Remote score", m_profileRemoteEditor);
+    inspectorForm->addRow("Logistics score", m_profileLogisticsEditor);
+    inspectorForm->addRow("Flight capability", m_profileFlightEditor);
+    inspectorForm->addRow("Distinctiveness", m_profileDistinctivenessEditor);
+    inspectorForm->addRow("Data completeness", m_profileCompletenessEditor);
+    inspectorScroll->setWidget(inspectorContent);
+    inspectorLayout->addWidget(inspectorScroll, 1);
+
+    auto* inspectorActions = new QHBoxLayout();
+    m_profileSaveButton = new QPushButton("Save profile", inspectorPanel);
+    m_profileSaveButton->setObjectName("primaryButton");
+    auto* discardChanges = new QPushButton("Reload current", inspectorPanel);
+    discardChanges->setObjectName("secondaryButton");
+    inspectorActions->addWidget(m_profileSaveButton);
+    inspectorActions->addWidget(discardChanges);
+    inspectorLayout->addLayout(inspectorActions);
+
+    splitter->addWidget(tablePanel);
+    splitter->addWidget(inspectorPanel);
+    splitter->setStretchFactor(0, 3);
+    splitter->setStretchFactor(1, 2);
+
+    m_profileStatus = new QLabel("No world loaded.", tab);
+    m_profileStatus->setObjectName("wizardStatus");
+    m_profileStatus->setWordWrap(true);
+
+    layout->addLayout(heading);
+    layout->addWidget(sourcePanel);
+    layout->addWidget(filtersPanel);
+    layout->addWidget(splitter, 1);
+    layout->addWidget(m_profileStatus);
+
+    connect(browseWorld, &QPushButton::clicked,
+            this, [this]() {
+                const QString path = QFileDialog::getOpenFileName(
+                    this, "Open generated world database", m_profileWorldPath->text(),
+                    "SQLite databases (*.db *.sqlite);;All files (*.*)");
+                if (!path.isEmpty()) {
+                    m_profileWorldPath->setText(path);
+                    searchWorldProfiles();
+                }
+            });
+    connect(loadWorld, &QPushButton::clicked,
+            this, &WorldBuilderPage::searchWorldProfiles);
+    connect(m_profileWorldPath, &QLineEdit::returnPressed,
+            this, &WorldBuilderPage::searchWorldProfiles);
+    connect(searchProfiles, &QPushButton::clicked,
+            this, &WorldBuilderPage::searchWorldProfiles);
+    connect(clearProfiles, &QPushButton::clicked,
+            this, &WorldBuilderPage::clearWorldProfileFilters);
+    connect(refreshProfiles, &QPushButton::clicked,
+            this, &WorldBuilderPage::refreshWorldProfilePage);
+    connect(m_profileTable, &QTableWidget::cellClicked,
+            this, [this](int row, int) { showWorldProfile(row); });
+    connect(m_profileTable->horizontalHeader(), &QHeaderView::sectionClicked,
+            this, [this](int column) {
+                const bool descending = column == m_profileSortColumn
+                    ? !m_profileSortDescending
+                    : false;
+                sortWorldProfiles(column, descending);
+            });
+    connect(m_previousProfilePage, &QPushButton::clicked,
+            this, [this]() { loadWorldProfilePage(m_profilePage - 1); });
+    connect(m_nextProfilePage, &QPushButton::clicked,
+            this, [this]() { loadWorldProfilePage(m_profilePage + 1); });
+    connect(m_profileSaveButton, &QPushButton::clicked,
+            this, [this]() { saveCurrentWorldProfile(); });
+    connect(discardChanges, &QPushButton::clicked,
+            this, &WorldBuilderPage::refreshWorldProfilePage);
+
+    m_profileSaveButton->setEnabled(false);
+    m_previousProfilePage->setEnabled(false);
+    m_nextProfilePage->setEnabled(false);
+    return tab;
+}
+
 WorldBuilderPage::WorldBuilderPage(QWidget* parent)
     : TemplatePage(
           "10 / world authoring",
@@ -859,6 +1203,7 @@ WorldBuilderPage::WorldBuilderPage(QWidget* parent)
     m_tabs->setObjectName("worldBuilderTabs");
     m_tabs->addTab(makeSetupTab(), "Setup & build");
     m_tabs->addTab(makeAirportsTab(), "Airports");
+    m_tabs->addTab(makeWorldProfilesTab(), "World profiles");
     m_tabs->addTab(makeImportListTab(), "Import list");
     m_tabs->addTab(makeCommoditiesTab(), "Commodities");
     m_tabs->addTab(makeMarketProfilesTab(), "Market profiles");
@@ -874,6 +1219,292 @@ WorldBuilderPage::WorldBuilderPage(QWidget* parent)
 
     resetCommodityTable();
     appendLog("World builder ready. Confirm or load the LNM source to populate the airport table.");
+}
+
+void WorldBuilderPage::loadWorldProfilePage(int page)
+{
+    if (!m_profileWorldPath || !m_profileTable) {
+        return;
+    }
+
+    const QString worldPath = m_profileWorldPath->text().trimmed();
+    if (worldPath.isEmpty()) {
+        m_profileStatus->setText("Enter the path to a generated world.db first.");
+        return;
+    }
+
+    WorldProfileQuery query;
+    query.text = m_profileSearch->text().trimmed();
+    query.role = m_profileRoleFilter->currentData().toString();
+    query.airportClass = m_profileClassFilter->currentData().toString();
+    query.minGameFitScore = m_profileMinFit->value();
+    query.pageSize = m_profilePageSize->value();
+    query.page = qMax(0, page);
+    query.sortKey = worldProfileSortKeyForColumn(m_profileSortColumn);
+    query.sortDescending = m_profileSortDescending;
+
+    QString error;
+    const WorldProfilePage result = m_builder.queryWorldProfiles(worldPath, query, &error);
+    if (!error.isEmpty()) {
+        m_profileRows.clear();
+        m_profileTable->setRowCount(0);
+        m_totalProfileCount = 0;
+        m_hasCurrentWorldProfile = false;
+        m_profileSaveButton->setEnabled(false);
+        m_previousProfilePage->setEnabled(false);
+        m_nextProfilePage->setEnabled(false);
+        m_profilePageStatus->setText("No rows");
+        m_profileStatus->setText("WORLD PROFILE ERROR\n" + error);
+        return;
+    }
+
+    if (result.profiles.isEmpty() && result.totalCount > 0 && query.page > 0) {
+        const int lastPage = (result.totalCount - 1) / query.pageSize;
+        if (lastPage != query.page) {
+            loadWorldProfilePage(lastPage);
+            return;
+        }
+    }
+
+    m_profilePage = query.page;
+    m_totalProfileCount = result.totalCount;
+    m_profileRows = result.profiles;
+    m_profileTable->setRowCount(m_profileRows.size());
+
+    for (int row = 0; row < m_profileRows.size(); ++row) {
+        const WorldAirportProfile& profile = m_profileRows.at(row);
+        const QString location = QString("%1 · %2")
+            .arg(profile.city.trimmed().isEmpty() ? QStringLiteral("—") : profile.city,
+                 profile.country.trimmed().isEmpty()
+                     ? (profile.region.trimmed().isEmpty() ? QStringLiteral("—") : profile.region)
+                     : profile.country);
+        const QString fit = QString("%1 · %2")
+            .arg(profile.gameFitScore)
+            .arg(readableProfileToken(profile.gameFitBand));
+
+        m_profileTable->setItem(row, ProfileAirportColumn,
+                                new QTableWidgetItem(profile.name.isEmpty()
+                                                         ? QStringLiteral("Unnamed airport")
+                                                         : profile.name));
+        m_profileTable->setItem(row, ProfileIdentColumn, new QTableWidgetItem(profile.ident));
+        m_profileTable->setItem(row, ProfileLocationColumn, new QTableWidgetItem(location));
+        m_profileTable->setItem(row, ProfileRoleColumn,
+                                new QTableWidgetItem(readableProfileToken(profile.role)));
+        m_profileTable->setItem(row, ProfileClassColumn,
+                                new QTableWidgetItem(readableProfileToken(profile.airportClass)));
+        m_profileTable->setItem(row, ProfileFitColumn, new QTableWidgetItem(fit));
+        m_profileTable->setItem(row, ProfileCargoColumn,
+                                new QTableWidgetItem(QString::number(profile.cargoScore, 'f', 2)));
+        m_profileTable->setItem(row, ProfileRunwaysColumn,
+                                new QTableWidgetItem(QString::number(profile.runwayCount)));
+        m_profileTable->setItem(row, ProfileApproachesColumn,
+                                new QTableWidgetItem(QString::number(profile.approachCount)));
+        m_profileTable->setItem(row, ProfileSurfaceColumn,
+                                new QTableWidgetItem(surfaceDescription(profile.longestRunwaySurface)));
+    }
+
+    if (m_profileRows.isEmpty()) {
+        m_hasCurrentWorldProfile = false;
+        m_profileSaveButton->setEnabled(false);
+        m_profileDetailTitle->setText("No matching profile");
+        m_profileSourceSummary->setText(
+            "No airport profiles match the current filters. Clear the filters or load another world.db.");
+    } else {
+        m_hasCurrentWorldProfile = false;
+        m_profileTable->selectRow(0);
+        showWorldProfile(0);
+    }
+
+    const int first = m_totalProfileCount == 0 ? 0 : m_profilePage * query.pageSize + 1;
+    const int last = m_totalProfileCount == 0
+        ? 0
+        : first + m_profileRows.size() - 1;
+    const int pageCount = m_totalProfileCount == 0
+        ? 0
+        : (m_totalProfileCount + query.pageSize - 1) / query.pageSize;
+    m_profilePageStatus->setText(
+        QString("Showing %1–%2 of %3 · page %4 / %5")
+            .arg(first)
+            .arg(last)
+            .arg(m_totalProfileCount)
+            .arg(m_totalProfileCount == 0 ? 0 : m_profilePage + 1)
+            .arg(pageCount));
+    m_previousProfilePage->setEnabled(m_profilePage > 0);
+    m_nextProfilePage->setEnabled(
+        m_totalProfileCount > 0 && m_profilePage + 1 < pageCount);
+    m_profileStatus->setText(
+        QString("Loaded %1 profile row(s) from %2. Click a row to inspect or tune the game-facing values.")
+            .arg(m_totalProfileCount)
+            .arg(QFileInfo(worldPath).absoluteFilePath()));
+}
+
+void WorldBuilderPage::searchWorldProfiles()
+{
+    m_profilePage = 0;
+    loadWorldProfilePage(0);
+}
+
+void WorldBuilderPage::clearWorldProfileFilters()
+{
+    const QSignalBlocker searchBlocker(m_profileSearch);
+    const QSignalBlocker roleBlocker(m_profileRoleFilter);
+    const QSignalBlocker classBlocker(m_profileClassFilter);
+    const QSignalBlocker fitBlocker(m_profileMinFit);
+    const QSignalBlocker pageBlocker(m_profilePageSize);
+    m_profileSearch->clear();
+    m_profileRoleFilter->setCurrentIndex(0);
+    m_profileClassFilter->setCurrentIndex(0);
+    m_profileMinFit->setValue(0);
+    m_profilePageSize->setValue(100);
+    searchWorldProfiles();
+}
+
+void WorldBuilderPage::refreshWorldProfilePage()
+{
+    loadWorldProfilePage(m_profilePage);
+}
+
+void WorldBuilderPage::sortWorldProfiles(int column, bool descending)
+{
+    m_profileSortColumn = column;
+    m_profileSortDescending = descending;
+    m_profileTable->horizontalHeader()->setSortIndicator(
+        column, descending ? Qt::DescendingOrder : Qt::AscendingOrder);
+    loadWorldProfilePage(m_profilePage);
+}
+
+void WorldBuilderPage::showWorldProfile(int row)
+{
+    if (row < 0 || row >= m_profileRows.size()) {
+        m_hasCurrentWorldProfile = false;
+        m_profileSaveButton->setEnabled(false);
+        return;
+    }
+
+    m_currentWorldProfile = m_profileRows.at(row);
+    m_hasCurrentWorldProfile = true;
+    const WorldAirportProfile& profile = m_currentWorldProfile;
+    m_profileDetailTitle->setText(
+        QString("%1 · %2")
+            .arg(profile.ident,
+                 profile.name.isEmpty() ? QStringLiteral("Unnamed airport") : profile.name));
+    m_profileSourceSummary->setText(
+        QString("SOURCE FACTS\n"
+                "Ident %1 · ICAO %2 · IATA %3\n"
+                "%4, %5 · region %6 · %7 ft elevation · %8 coordinates\n"
+                "Runways %9 total (%10 hard, %11 soft, %12 water) · longest %13 × %14 ft (%15)\n"
+                "Runway signals: %16 lights · %17 closed ends · %18 VASI · %19 approach lights\n"
+                "Approaches %20 · ILS %21 · parking %22 cargo / %23 gates / %24 jetways · %25 helipads\n"
+                "Infrastructure: %26 aprons · %27 taxi paths · %28 starts · %29 communications\n"
+                "Services: %30 AVGAS · %31 Jet fuel · %32 tower · %33 ATIS/AWOS/ASOS · %34 UNICOM\n"
+                "Status: %35 closed · %36 military · %37 add-on · %38 3D scenery · LNM rating %39/5\n"
+                "Profile version %40 · seed %41")
+            .arg(profile.ident)
+            .arg(profile.icao.isEmpty() ? QStringLiteral("—") : profile.icao)
+            .arg(profile.iata.isEmpty() ? QStringLiteral("—") : profile.iata)
+            .arg(profile.city.trimmed().isEmpty() ? QStringLiteral("Unknown city") : profile.city)
+            .arg(profile.country.trimmed().isEmpty() ? profile.state : profile.country)
+            .arg(profile.region.isEmpty() ? QStringLiteral("—") : profile.region)
+            .arg(profile.altitudeFt)
+            .arg(QString("%1, %2").arg(QString::number(profile.lat, 'f', 5),
+                                        QString::number(profile.lon, 'f', 5)))
+            .arg(profile.runwayCount)
+            .arg(profile.hardRunwayCount)
+            .arg(profile.softRunwayCount)
+            .arg(profile.waterRunwayCount)
+            .arg(profile.longestRunwayLengthFt)
+            .arg(profile.longestRunwayWidthFt)
+            .arg(surfaceDescription(profile.longestRunwaySurface))
+            .arg(profile.runwayLightCount)
+            .arg(profile.runwayEndClosedCount)
+            .arg(profile.runwayEndVasiCount)
+            .arg(profile.runwayEndAlsCount)
+            .arg(profile.approachCount)
+            .arg(profile.ilsCount)
+            .arg(profile.parkingCargoCount)
+            .arg(profile.parkingGateCount)
+            .arg(profile.jetwayCount)
+            .arg(profile.helipadCount)
+            .arg(profile.apronCount)
+            .arg(profile.taxiPathCount)
+            .arg(profile.startCount)
+            .arg(profile.communicationCount)
+            .arg(profile.hasAvgas ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.hasJetFuel ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.hasTowerObject ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg((profile.hasAtis || profile.hasAwos || profile.hasAsos)
+                     ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.hasUnicom ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.isClosed ? QStringLiteral("closed") : QStringLiteral("open"))
+            .arg(profile.isMilitary ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.isAddon ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.is3d ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(profile.lnmRating)
+            .arg(profile.gameFitVersion)
+            .arg(profile.profileSeed));
+
+    const auto setChoice = [](QComboBox* combo, const QString& value) {
+        const int index = combo->findData(value);
+        combo->setCurrentIndex(index < 0 ? 0 : index);
+    };
+    setChoice(m_profileRoleEditor, profile.role);
+    setChoice(m_profileClassEditor, profile.airportClass);
+    m_profileMarketEditor->setValue(profile.marketSize);
+    m_profileCargoEditor->setValue(profile.cargoScore);
+    m_profileFitEditor->setValue(profile.gameFitScore);
+    m_profileHardRunwayEditor->setChecked(profile.hasHardRunway);
+    m_profileInstrumentEditor->setChecked(profile.hasInstrumentApproach);
+    m_profilePrecisionEditor->setChecked(profile.hasPrecisionApproach);
+    m_profileVerticalGuidanceEditor->setChecked(profile.hasVerticalGuidance);
+    m_profileInfrastructureEditor->setValue(profile.infrastructureScore);
+    m_profileInstrumentScoreEditor->setValue(profile.instrumentScore);
+    m_profileAccessEditor->setValue(profile.accessScore);
+    m_profileRemoteEditor->setValue(profile.remoteScore);
+    m_profileLogisticsEditor->setValue(profile.logisticsScore);
+    m_profileFlightEditor->setValue(profile.flightCapabilityScore);
+    m_profileDistinctivenessEditor->setValue(profile.distinctivenessScore);
+    m_profileCompletenessEditor->setValue(profile.dataCompletenessScore);
+    m_profileSaveButton->setEnabled(true);
+}
+
+bool WorldBuilderPage::saveCurrentWorldProfile()
+{
+    if (!m_hasCurrentWorldProfile) {
+        return false;
+    }
+
+    WorldAirportProfile profile = m_currentWorldProfile;
+    profile.role = m_profileRoleEditor->currentData().toString();
+    profile.airportClass = m_profileClassEditor->currentData().toString();
+    profile.marketSize = m_profileMarketEditor->value();
+    profile.cargoScore = m_profileCargoEditor->value();
+    profile.gameFitScore = m_profileFitEditor->value();
+    profile.gameFitBand = profileBandForScore(profile.gameFitScore);
+    profile.hasHardRunway = m_profileHardRunwayEditor->isChecked();
+    profile.hasInstrumentApproach = m_profileInstrumentEditor->isChecked();
+    profile.hasPrecisionApproach = m_profilePrecisionEditor->isChecked();
+    profile.hasVerticalGuidance = m_profileVerticalGuidanceEditor->isChecked();
+    profile.infrastructureScore = m_profileInfrastructureEditor->value();
+    profile.instrumentScore = m_profileInstrumentScoreEditor->value();
+    profile.accessScore = m_profileAccessEditor->value();
+    profile.remoteScore = m_profileRemoteEditor->value();
+    profile.logisticsScore = m_profileLogisticsEditor->value();
+    profile.flightCapabilityScore = m_profileFlightEditor->value();
+    profile.distinctivenessScore = m_profileDistinctivenessEditor->value();
+    profile.dataCompletenessScore = m_profileCompletenessEditor->value();
+
+    QString error;
+    if (!m_builder.updateWorldProfile(m_profileWorldPath->text().trimmed(), profile, &error)) {
+        m_profileStatus->setText("PROFILE SAVE ERROR\n" + error);
+        return false;
+    }
+
+    m_currentWorldProfile = profile;
+    loadWorldProfilePage(m_profilePage);
+    m_profileStatus->setText(
+        QString("Saved %1. The source LNM facts were left unchanged; only the derived game profile was updated.")
+            .arg(profile.ident));
+    return true;
 }
 
 void WorldBuilderPage::previewSource()
