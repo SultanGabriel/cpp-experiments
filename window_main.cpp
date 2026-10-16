@@ -44,6 +44,60 @@ MainWindow::MainWindow(QWidget* parent)
             font-weight: 700;
         }
 
+        QFrame#wizardShell {
+            background: #121922;
+            border: 1px solid #2a3541;
+            border-radius: 10px;
+        }
+
+        QFrame#wizardRail {
+            background: #151b21;
+            border-right: 1px solid #2a3541;
+        }
+
+        QPushButton#wizardStepButton {
+            text-align: left;
+            background: transparent;
+            color: #a9b4c0;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 9px 10px;
+        }
+
+        QPushButton#wizardStepButton:hover {
+            background: #1c2b38;
+            color: #e7f0f7;
+        }
+
+        QPushButton#wizardStepButton:checked {
+            background: #245a83;
+            color: #ffffff;
+            border: 1px solid #4f9ddd;
+        }
+
+        QLabel#wizardNote {
+            background: #1b2530;
+            color: #a9b4c0;
+            border: 1px solid #2a3541;
+            border-radius: 6px;
+            padding: 10px;
+        }
+
+        QFrame#wizardFooter {
+            border-top: 1px solid #2a3541;
+        }
+
+        QLabel#wizardPreviewText {
+            color: #d4e1eb;
+            font-size: 13px;
+        }
+
+        QLabel#wizardStatus {
+            color: #8ed0ff;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
         QLabel#metricValue {
             color: #8ed0ff;
             font-size: 24px;

@@ -80,6 +80,8 @@ add_executable (sx-world-sphere
   "ui/screens/templates/pages/panel_lab_page.cpp"
   "ui/screens/templates/pages/data_gallery_page.h"
   "ui/screens/templates/pages/data_gallery_page.cpp"
+  "ui/screens/templates/pages/player_company_creation_page.h"
+  "ui/screens/templates/pages/player_company_creation_page.cpp"
   "ui/screens/debug/debug_screen.h"
   "ui/screens/debug/debug_screen.cpp"
 

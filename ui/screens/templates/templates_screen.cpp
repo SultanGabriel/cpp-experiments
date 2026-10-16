@@ -7,6 +7,7 @@
 #include "ui/screens/templates/pages/flight_plan_page.h"
 #include "ui/screens/templates/pages/map_workspace_page.h"
 #include "ui/screens/templates/pages/panel_lab_page.h"
+#include "ui/screens/templates/pages/player_company_creation_page.h"
 #include "ui/screens/templates/pages/search_details_page.h"
 #include "ui/screens/templates/pages/settings_page.h"
 #include "ui/screens/templates/template_page.h"
@@ -43,7 +44,9 @@ constexpr TemplateDescription templateDescriptions[] = {
     {"07 / layout laboratory", "Windowed panel / component lab",
      "Dockable panels, tables, previews, inspectors, and consoles."},
     {"08 / presentation patterns", "Data presentation gallery",
-     "The same data compared as tables, cards, trees, and more."}
+     "The same data compared as tables, cards, trees, and more."},
+    {"09 / save creation", "Pilot and company setup",
+     "A complete mocked creation wizard with an optional company stage."}
 };
 
 } // namespace
@@ -66,7 +69,8 @@ TemplatesScreen::TemplatesScreen(QWidget* parent)
         new DashboardPage(m_templateStack),
         new SettingsPage(m_templateStack),
         new PanelLabPage(m_templateStack),
-        new DataGalleryPage(m_templateStack)
+        new DataGalleryPage(m_templateStack),
+        new PlayerCompanyCreationPage(m_templateStack)
     };
 
     for (int i = 0; i < m_pages.size(); ++i) {
