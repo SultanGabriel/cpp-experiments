@@ -1,7 +1,10 @@
 #include "data_gallery_page.h"
 
+#include "ui/components/candlestick_chart.h"
+#include "ui/components/volume_chart.h"
 #include "../template_helpers.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QFrame>
@@ -9,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QList>
+#include <QPushButton>
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QStringList>
@@ -26,7 +30,7 @@ DataGalleryPage::DataGalleryPage(QWidget* parent)
     auto* selectorRow = new QHBoxLayout();
     selectorRow->addWidget(new QLabel("Presentation", this));
     auto* selector = new QComboBox(this);
-    selector->addItems({"Table", "Cards", "Tree", "Key-value", "Timeline", "Map"});
+    selector->addItems({"Table", "Cards", "Tree", "Key-value", "Timeline", "Map", "Candlestick chart", "Volume chart"});
     selectorRow->addWidget(selector);
     selectorRow->addStretch();
 
@@ -110,6 +114,77 @@ DataGalleryPage::DataGalleryPage(QWidget* parent)
         map), 0, Qt::AlignHCenter);
     mapLayout->addStretch();
     views->addWidget(map);
+
+    auto* chartPage = new QWidget(this);
+    auto* chartLayout = new QVBoxLayout(chartPage);
+    auto* chart = new CandlestickChart(chartPage);
+    auto* chartControls = new QHBoxLayout();
+    auto* resetChart = new QPushButton("Reset view", chartPage);
+    resetChart->setObjectName("secondaryButton");
+    auto* showVolume = new QCheckBox("Volume", chartPage);
+    showVolume->setChecked(true);
+    auto* showGrid = new QCheckBox("Grid and axes", chartPage);
+    showGrid->setChecked(true);
+    auto* chartStatus = new QLabel("Hover a candle to inspect it", chartPage);
+    chartStatus->setObjectName("mutedText");
+    chartControls->addWidget(resetChart);
+    chartControls->addWidget(showVolume);
+    chartControls->addWidget(showGrid);
+    chartControls->addStretch();
+    chartControls->addWidget(chartStatus);
+    chartLayout->addLayout(chartControls);
+    chartLayout->addWidget(chart, 1);
+    views->addWidget(chartPage);
+
+    connect(resetChart, &QPushButton::clicked,
+            chart, &CandlestickChart::resetView);
+    connect(showVolume, &QCheckBox::toggled,
+            chart, &CandlestickChart::setShowVolume);
+    connect(showGrid, &QCheckBox::toggled,
+            chart, &CandlestickChart::setShowGrid);
+    connect(chart, &CandlestickChart::candleHovered,
+            chartPage, [chartStatus](int index) {
+                chartStatus->setText(index < 0
+                    ? "Hover a candle to inspect it"
+                    : QString("Hovering candle %1").arg(index + 1));
+            });
+    connect(chart, &CandlestickChart::candleSelected,
+            chartPage, [chartStatus](int index) {
+                chartStatus->setText(QString("Selected candle %1").arg(index + 1));
+            });
+
+    auto* volumePage = new QWidget(this);
+    auto* volumeLayout = new QVBoxLayout(volumePage);
+    auto* volume = new VolumeChart(volumePage);
+    auto* volumeControls = new QHBoxLayout();
+    auto* resetVolume = new QPushButton("Reset view", volumePage);
+    resetVolume->setObjectName("secondaryButton");
+    auto* showVolumeGrid = new QCheckBox("Grid and axes", volumePage);
+    showVolumeGrid->setChecked(true);
+    auto* volumeStatus = new QLabel("Hover a bar to inspect its quantity", volumePage);
+    volumeStatus->setObjectName("mutedText");
+    volumeControls->addWidget(resetVolume);
+    volumeControls->addWidget(showVolumeGrid);
+    volumeControls->addStretch();
+    volumeControls->addWidget(volumeStatus);
+    volumeLayout->addLayout(volumeControls);
+    volumeLayout->addWidget(volume, 1);
+    views->addWidget(volumePage);
+
+    connect(resetVolume, &QPushButton::clicked,
+            volume, &VolumeChart::resetView);
+    connect(showVolumeGrid, &QCheckBox::toggled,
+            volume, &VolumeChart::setShowGrid);
+    connect(volume, &VolumeChart::pointHovered,
+            volumePage, [volumeStatus](int index) {
+                volumeStatus->setText(index < 0
+                    ? "Hover a bar to inspect its quantity"
+                    : QString("Hovering point %1").arg(index + 1));
+            });
+    connect(volume, &VolumeChart::pointSelected,
+            volumePage, [volumeStatus](int index) {
+                volumeStatus->setText(QString("Selected point %1").arg(index + 1));
+            });
 
     contentLayout()->addLayout(selectorRow);
     contentLayout()->addWidget(views, 1);

@@ -48,6 +48,10 @@ add_executable (sx-world-sphere
 
   "ui/components/navigation_card.h"
   "ui/components/navigation_card.cpp"
+  "ui/components/candlestick_chart.h"
+  "ui/components/candlestick_chart.cpp"
+  "ui/components/volume_chart.h"
+  "ui/components/volume_chart.cpp"
 
   "ui/app/main_menu_screen.h"
   "ui/app/main_menu_screen.cpp"
