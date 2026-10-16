@@ -27,7 +27,9 @@
             },
             "cacheVariables": {
               "CMAKE_BUILD_TYPE": "Debug",
-              "Qt6_DIR": "C:/Qt/6.12.0/msvc2022_64/lib/cmake/Qt6"
+              "Qt6_DIR": "C:/Qt/6.12.0/msvc2022_64/lib/cmake/Qt6",
+              "SX_BUILD_DEBUG_UTILS": "ON",
+              "SX_BUILD_GAME": "ON"
  
             }
         },
@@ -37,6 +39,24 @@
             "inherits": "x64-debug",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "debug-utils-x64-debug",
+            "displayName": "Debug Utils — x64 Debug",
+            "inherits": "x64-debug",
+            "cacheVariables": {
+                "SX_BUILD_DEBUG_UTILS": "ON",
+                "SX_BUILD_GAME": "OFF"
+            }
+        },
+        {
+            "name": "game-x64-debug",
+            "displayName": "Game — x64 Debug",
+            "inherits": "x64-debug",
+            "cacheVariables": {
+                "SX_BUILD_DEBUG_UTILS": "OFF",
+                "SX_BUILD_GAME": "ON"
             }
         },
         {

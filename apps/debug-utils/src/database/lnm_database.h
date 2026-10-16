@@ -2,7 +2,7 @@
 #include <QSqlDatabase>
 #include <QString>
 
-#include "sqlite_database.h"
+#include "database/sqlite_database.h"
 
 class LnmDatabase {
 public:

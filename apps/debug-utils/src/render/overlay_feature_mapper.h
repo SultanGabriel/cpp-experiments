@@ -3,7 +3,7 @@
 #include <QVector>
 #include <QVector3D>
 
-#include "../domain/airport.h"
+#include "domain/airport.h"
 #include "overlay_renderer.h"
 #include "overlay_types.h"
 

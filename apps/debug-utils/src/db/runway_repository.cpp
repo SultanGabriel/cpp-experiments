@@ -1,5 +1,7 @@
 #include "runway_repository.h"
 
+#include <QSqlQuery>
+
 
 QVector<Runway> RunwayRepository::forAirport(int airportId)
 {

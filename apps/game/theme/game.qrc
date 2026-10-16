@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/sx-world-sphere">
+        <file alias="game.qss">game.qss</file>
+    </qresource>
+</RCC>

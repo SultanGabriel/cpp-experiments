@@ -1,6 +1,6 @@
 #include "main_menu_screen.h"
 
-#include "../components/navigation_card.h"
+#include "ui/components/navigation_card.h"
 
 #include <QGridLayout>
 #include <QLabel>

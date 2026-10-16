@@ -1,6 +1,6 @@
 #include "start_screen.h"
 
-#include "../../components/navigation_card.h"
+#include "ui/components/navigation_card.h"
 
 #include <QFrame>
 #include <QHBoxLayout>

@@ -14,7 +14,7 @@ using namespace std;
 
 static void applyDarkStyle(QApplication& app)
 {
-	QFile file(":qdarkstyle/dark/darkstyle.qss");
+	QFile file(":/qdarkstyle/dark/darkstyle.qss");
 
 	if (!file.exists())   {
 		qWarning("Unable to set stylesheet, file not found\n");

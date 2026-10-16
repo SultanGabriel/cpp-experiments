@@ -4,7 +4,7 @@
 #include <QStringList>
 #include <QVector>
 
-#include "../domain/airport.h"
+#include "domain/airport.h"
 
 class QSqlQuery;
 

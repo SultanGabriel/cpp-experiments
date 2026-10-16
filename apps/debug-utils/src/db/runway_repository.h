@@ -1,7 +1,7 @@
 #pragma once
 #include <QSqlDatabase>
 #include <QVector>
-#include "../domain/runway.h"
+#include "domain/runway.h"
 
 class RunwayRepository {
 public:

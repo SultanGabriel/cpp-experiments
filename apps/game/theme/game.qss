@@ -1,0 +1,57 @@
+/* Game-specific surfaces only. Controls and typography come from the shared theme. */
+
+QFrame#gameMenuPanel,
+QFrame#gameWizardPanel,
+QFrame#gameFormPanel,
+QFrame#airportDetailsPanel {
+    background: #171d24;
+    border: 1px solid #2a3541;
+    border-radius: 8px;
+}
+
+QFrame#gameWizardPanel {
+    background: #13191f;
+}
+
+QFrame#airportDetailsPanel {
+    background: #1a232d;
+}
+
+QLabel#airportFacts,
+QLabel#gameReviewCard {
+    background: #1b2530;
+    border: 1px solid #2a3541;
+    border-radius: 6px;
+    color: #c7d1db;
+    padding: 10px;
+}
+
+QLabel#gameWorldContext {
+    background: #172431;
+    border: 1px solid #31536d;
+    border-radius: 6px;
+    color: #a9c7dd;
+    padding: 8px 10px;
+}
+
+QLabel#mapPlaceholder {
+    background: #10171d;
+    border: 1px dashed #3d607c;
+    border-radius: 6px;
+    color: #6f8da5;
+    padding: 8px;
+}
+
+QTableWidget#gameAirportTable {
+    gridline-color: #29343f;
+    alternate-background-color: #151d25;
+}
+
+QLabel#gameEyebrow,
+QLabel#gameStepLabel {
+    color: #70b8ff;
+}
+
+QLabel#gameStatus {
+    color: #f0b36a;
+}
