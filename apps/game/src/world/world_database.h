@@ -18,7 +18,7 @@ public:
     void close();
 
     bool isOpen() const;
-    QSqlDatabase database() const;
+    [[nodiscard]] QSqlDatabase database() const;
     QString path() const;
 
     // Resolves the installed/development copy beside the executable.

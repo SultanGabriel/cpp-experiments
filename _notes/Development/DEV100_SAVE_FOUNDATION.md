@@ -225,7 +225,16 @@ relevant persisted UTC event timestamp converted to the user's local timezone.
 
 player_profile stores the player identity independently from the company so
 the profile can later be reused when company ownership or company creation is
-expanded.
+expanded. The v0.1.0 creation flow persists the display name, callsign, and
+experience label.
+
+~~~text
+id
+display_name
+callsign
+experience
+created_at_utc
+~~~
 
 company stores the v1 operating company:
 
@@ -623,4 +632,3 @@ duplicating game rules across clients.
 
 The goal is a boring, inspectable, recoverable save backend that later UI and
 gameplay modules can safely use.
-

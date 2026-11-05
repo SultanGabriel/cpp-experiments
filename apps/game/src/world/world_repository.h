@@ -10,6 +10,8 @@ public:
     explicit WorldRepository(QSqlDatabase database);
 
     WorldMetadata metadata(QString* error = nullptr) const;
+    bool airportExists(const QString& airportId,
+                       QString* error = nullptr) const;
     AirportPage queryAirports(const AirportQuery& query,
                               QString* error = nullptr) const;
 

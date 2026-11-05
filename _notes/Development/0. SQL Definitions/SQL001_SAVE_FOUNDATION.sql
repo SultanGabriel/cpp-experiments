@@ -31,6 +31,8 @@ CREATE TABLE save_metadata (
 CREATE TABLE player_profile (
     id INTEGER PRIMARY KEY,
     display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
+    callsign TEXT NOT NULL CHECK (length(trim(callsign)) > 0),
+    experience TEXT NOT NULL,
     created_at_utc INTEGER NOT NULL
 );
 
@@ -60,5 +62,4 @@ CREATE TABLE company_account (
 );
 
 PRAGMA user_version = 1;
-
 

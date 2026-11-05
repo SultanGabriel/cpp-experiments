@@ -1,0 +1,6 @@
+/* App-specific styles belong here. Shared controls come from QDarkStyle and
+   common/theme/application.qss. */
+
+QWidget#homeScreen {
+    background: #10151b;
+}

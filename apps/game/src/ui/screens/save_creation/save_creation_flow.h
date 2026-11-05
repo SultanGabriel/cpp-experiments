@@ -8,6 +8,7 @@
 #include <QWidget>
 
 class QLabel;
+class QLineEdit;
 class QStackedWidget;
 class AirportSelector;
 class PlayerProfileEditor;
@@ -24,13 +25,14 @@ public:
 
 signals:
     void cancelled();
-    void saveCreated();
+    void saveCreated(const QString& savePath);
 
 private:
     void goBack();
     void goNext();
     void showStep(int index);
     bool commitCurrentStep();
+    bool createSave();
     void updateReview();
 
     NewSaveDraft m_draft;
@@ -39,6 +41,7 @@ private:
     QLabel* m_stepLabel = nullptr;
     QLabel* m_status = nullptr;
     QLabel* m_review = nullptr;
+    QLineEdit* m_saveName = nullptr;
     AirportSelector* m_airportSelector = nullptr;
     PlayerProfileEditor* m_playerEditor = nullptr;
     CompanyProfileEditor* m_companyEditor = nullptr;
@@ -46,4 +49,5 @@ private:
     std::unique_ptr<WorldRepository> m_worldRepository;
     WorldMetadata m_worldMetadata;
     QString m_worldError;
+    QString m_createdSavePath;
 };

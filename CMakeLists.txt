@@ -41,8 +41,9 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
-option(SX_BUILD_DEBUG_UTILS "Build the existing debug utility application" ON)
-option(SX_BUILD_GAME "Build the new game application" ON)
+option(SX_BUILD_DEBUG_UTILS "Build the existing debug utility application" OFF)
+option(SX_BUILD_GAME "Build the new game application" OFF)
+option(SX_BUILD_DASHBOARD "Build the SX Dashboard application" ON)
 
 add_subdirectory(common)
 
@@ -52,4 +53,8 @@ endif()
 
 if (SX_BUILD_GAME)
   add_subdirectory(apps/game)
+endif()
+
+if (SX_BUILD_DASHBOARD)
+  add_subdirectory(apps/sx-dashboard)
 endif()

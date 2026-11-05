@@ -39,8 +39,8 @@ void applyGameStyle(QApplication& application)
 int main(int argc, char* argv[])
 {
     QApplication application(argc, argv);
-    application.setApplicationName(SX_PRODUCT_NAME);
-    application.setApplicationVersion(SX_GIT_VERSION);
+    QApplication::setApplicationName(SX_PRODUCT_NAME);
+    QApplication::setApplicationVersion(SX_GIT_VERSION);
     SxLogging::initialize("game");
     qCInfo(sxAppLog) << "Starting" << SX_PRODUCT_NAME
                      << "version" << SX_GIT_VERSION;
@@ -50,5 +50,5 @@ int main(int argc, char* argv[])
     window.resize(1280, 720);
     window.show();
 
-    return application.exec();
+    return QApplication::exec();
 }

@@ -5,6 +5,20 @@ add_executable(sx_game
     src/ui/app/game_window.h
     src/ui/screens/main_menu_screen.cpp
     src/ui/screens/main_menu_screen.h
+    src/ui/screens/dashboard/dashboard_area_page.cpp
+    src/ui/screens/dashboard/dashboard_area_page.h
+    src/ui/screens/dashboard/dashboard_module_page.cpp
+    src/ui/screens/dashboard/dashboard_module_page.h
+    src/ui/screens/dashboard/dashboard_screen.cpp
+    src/ui/screens/dashboard/dashboard_screen.h
+    src/ui/screens/dashboard/finance/finance_overview_page.cpp
+    src/ui/screens/dashboard/finance/finance_overview_page.h
+    src/ui/screens/dashboard/finance/finance_transactions_page.cpp
+    src/ui/screens/dashboard/finance/finance_transactions_page.h
+    src/ui/screens/dashboard/finance/finance_loans_page.cpp
+    src/ui/screens/dashboard/finance/finance_loans_page.h
+    src/ui/screens/dashboard/markets/goods_market_page.cpp
+    src/ui/screens/dashboard/markets/goods_market_page.h
     src/ui/screens/save_creation/save_creation_flow.cpp
     src/ui/screens/save_creation/save_creation_flow.h
     src/ui/components/airport_selector.cpp
@@ -22,11 +36,20 @@ add_executable(sx_game
     src/save/save_database.h
     src/save/save_repository.cpp
     src/save/save_repository.h
+    src/save/save_session.cpp
+    src/save/save_session.h
     src/save/save_types.h
 
     "${CMAKE_CURRENT_LIST_DIR}/theme/game.qrc"
     "${CMAKE_CURRENT_LIST_DIR}/../../common/theme/qdarkstyle/darkstyle.qrc"
     "${CMAKE_CURRENT_LIST_DIR}/../../common/theme/application.qrc"
+        src/engine/game_engine.cpp
+        src/engine/game_engine.h
+        src/engine/IGameModule.h
+        src/engine/engine_definitions.h
+        src/application/GameController.h
+        src/application/game_controller.cpp
+        src/application/game_controller.h
 )
 
 set_target_properties(sx_game PROPERTIES

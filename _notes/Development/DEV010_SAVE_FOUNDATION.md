@@ -208,10 +208,12 @@ company split or company-management expansion:
 ~~~text
 id
 display_name
+callsign
+experience
 created_at_utc
 ~~~
 
-The first release needs only the identity required by the creation flow.
+The first release persists the identity fields required by the creation flow.
 
 ### IV.4 company
 
@@ -462,4 +464,3 @@ v0.1.0 is complete when:
 - SimConnect and EFB integration;
 - aircraft wear, maintenance, and failures;
 - advanced save slots, cloud saves, or multiplayer.
-

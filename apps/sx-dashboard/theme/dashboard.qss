@@ -1,0 +1,5 @@
+/* Dashboard-specific styles; shared control styling comes from common/. */
+
+QWidget#dashboardHomeScreen {
+    background: #10151b;
+}

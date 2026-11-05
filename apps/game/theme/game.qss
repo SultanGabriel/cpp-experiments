@@ -11,14 +11,63 @@ QFrame#gameMenuPanel,
 QFrame#gameWizardPanel,
 QFrame#gameFormPanel,
 QFrame#airportDetailsPanel,
-QPushButton#gameProfileCard {
+QPushButton#gameNewSaveCard,
+QPushButton#gameSaveCard {
     background: #171d24;
     border: 1px solid #2a3541;
     border-radius: 8px;
 }
 
-QPushButton#gameProfileCard:hover {
+QPushButton#gameNewSaveCard:hover,
+QPushButton#gameSaveCard:hover {
     border-color: #4f9ddd;
+}
+
+QPushButton#gameSaveCard:checked {
+    background: #1b2d3c;
+    border-color: #4f9ddd;
+}
+
+QPushButton#gameSaveCard:disabled {
+    background: #151a20;
+    border-color: #252d35;
+}
+
+QScrollArea#gameSaveScrollArea {
+    background: transparent;
+    border: none;
+}
+
+QScrollArea#gameSaveScrollArea::viewport {
+    background: transparent;
+}
+
+QWidget#gameSaveGridHost {
+    background: transparent;
+}
+
+QLabel#saveCardEyebrow {
+    color: #70b8ff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+QLabel#saveCardUnavailable {
+    color: #d98d8d;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+QLabel#saveCardTitle {
+    color: #f0f4f7;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+QLabel#saveCardDetails {
+    color: #9eabb7;
 }
 
 QFrame#gameWizardPanel {
@@ -27,6 +76,83 @@ QFrame#gameWizardPanel {
 
 QFrame#airportDetailsPanel {
     background: #1a232d;
+}
+
+QFrame#dashboardTopBar {
+    background: #151b21;
+    border-bottom: 1px solid #2a3541;
+}
+
+QFrame#tradeTicket {
+    background: #171d24;
+    border: 1px solid #2a3541;
+    border-radius: 8px;
+}
+
+QFrame#marketChartPanel {
+    background: #131a21;
+    border: 1px solid #2a3541;
+    border-radius: 8px;
+}
+
+QTableWidget#gameDataTable {
+    gridline-color: #29343f;
+    alternate-background-color: #151d25;
+    selection-background-color: #1b2d3c;
+    selection-color: #f2f5f8;
+}
+
+QLabel#positiveValue {
+    color: #8ed0a8;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#negativeValue {
+    color: #e09a9a;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#mockNotice {
+    color: #e3b46d;
+    font-size: 11px;
+}
+
+QFrame#dashboardPrimaryNav,
+QFrame#dashboardContextBar {
+    background: #171d24;
+    border-bottom: 1px solid #2a3541;
+}
+
+QPushButton#dashboardPrimaryButton,
+QPushButton#dashboardSubnavButton {
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 7px 12px;
+}
+
+QPushButton#dashboardPrimaryButton:hover,
+QPushButton#dashboardSubnavButton:hover {
+    background: #1b2530;
+}
+
+QPushButton#dashboardPrimaryButton:checked,
+QPushButton#dashboardSubnavButton:checked {
+    background: #1b2d3c;
+    border-color: #31536d;
+    color: #8ed0ff;
+}
+
+QLabel#dashboardStatus {
+    color: #8ed0ff;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+QLabel#dashboardCash {
+    color: #f2f5f8;
+    font-weight: 700;
 }
 
 QLabel#airportFacts,

@@ -36,6 +36,26 @@ WorldMetadata WorldRepository::metadata(QString* error) const
     return result;
 }
 
+bool WorldRepository::airportExists(const QString& airportId, QString* error) const
+{
+    QSqlQuery sql(m_database);
+    sql.prepare(R"SQL(
+        SELECT 1
+        FROM airport
+        WHERE id = :airportId
+          AND is_closed = 0
+        LIMIT 1
+    )SQL");
+    sql.bindValue(":airportId", airportId);
+    if (!sql.exec()) {
+        if (error) {
+            *error = sql.lastError().text();
+        }
+        return false;
+    }
+    return sql.next();
+}
+
 AirportPage WorldRepository::queryAirports(const AirportQuery& query,
                                            QString* error) const
 {
