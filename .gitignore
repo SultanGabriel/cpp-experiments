@@ -451,3 +451,6 @@ FodyWeavers.xsd
 
 # ----
 scripts/*
+
+apps/debug-utils/data/earth.jpg
+apps/debug-utils/data/little_navmap_msfs24.sqlite
