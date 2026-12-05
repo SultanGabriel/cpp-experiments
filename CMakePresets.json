@@ -13,7 +13,8 @@
         "Qt6_DIR": "$env{Qt6_DIR}",
         "SX_BUILD_DEBUG_UTILS": "ON",
         "SX_BUILD_GAME": "ON",
-        "SX_BUILD_DASHBOARD": "ON"
+        "SX_BUILD_DASHBOARD": "ON",
+        "SX_BUILD_REORDER": "ON"
       }
     },
     {
@@ -28,7 +29,8 @@
         "Qt6_DIR": "$env{Qt6_DIR}",
         "SX_BUILD_DEBUG_UTILS": "ON",
         "SX_BUILD_GAME": "ON",
-        "SX_BUILD_DASHBOARD": "ON"
+        "SX_BUILD_DASHBOARD": "ON",
+        "SX_BUILD_REORDER": "ON"
       }
     }
   ],

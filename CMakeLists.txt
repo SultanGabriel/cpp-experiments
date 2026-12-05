@@ -44,6 +44,7 @@ set(CMAKE_AUTORCC ON)
 option(SX_BUILD_DEBUG_UTILS "Build the existing debug utility application" OFF)
 option(SX_BUILD_GAME "Build the new game application" OFF)
 option(SX_BUILD_DASHBOARD "Build the SX Dashboard application" ON)
+option(SX_BUILD_REORDER "Build the SX Reorder application" ON)
 
 add_subdirectory(common)
 
@@ -57,4 +58,8 @@ endif()
 
 if (SX_BUILD_DASHBOARD)
   add_subdirectory(apps/sx-dashboard)
+endif()
+
+if (SX_BUILD_REORDER)
+  add_subdirectory(apps/sx-reorder)
 endif()

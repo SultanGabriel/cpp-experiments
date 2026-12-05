@@ -1,0 +1,89 @@
+find_package(Qt6 REQUIRED COMPONENTS Network)
+
+add_executable(sx_reorder
+    src/app_main.cpp
+    src/application/application_controller.cpp
+    src/application/application_controller.h
+    src/application/page_id.h
+    src/application/application_state.cpp
+    src/application/application_state.h
+    src/domain/auth/auth_session.h
+    src/domain/catalog/product_record.h
+    src/domain/environment/api_environment.h
+    src/domain/imports/draft_item.h
+    src/domain/imports/import_batch.h
+    src/domain/sync/planned_change.h
+    src/infrastructure/auth/authentication_gateway.h
+    src/infrastructure/auth/network_authentication_gateway.cpp
+    src/infrastructure/auth/network_authentication_gateway.h
+    src/infrastructure/network/api_session.cpp
+    src/infrastructure/network/api_session.h
+    src/infrastructure/network/network_product_catalog_gateway.cpp
+    src/infrastructure/network/network_product_catalog_gateway.h
+    src/infrastructure/network/product_json_mapper.cpp
+    src/infrastructure/network/product_json_mapper.h
+    src/infrastructure/network/product_catalog_gateway.h
+    src/infrastructure/storage/environment_store.cpp
+    src/infrastructure/storage/environment_store.h
+    src/ui/app/reorder_window.cpp
+    src/ui/app/reorder_window.h
+    src/ui/components/activity_panel.cpp
+    src/ui/components/activity_panel.h
+    src/ui/components/context_view.cpp
+    src/ui/components/context_view.h
+    src/ui/components/mock_page_helpers.cpp
+    src/ui/components/mock_page_helpers.h
+    src/ui/components/navigation_view.cpp
+    src/ui/components/navigation_view.h
+    src/ui/components/page_host.cpp
+    src/ui/components/page_host.h
+    src/ui/components/page_view.cpp
+    src/ui/components/page_view.h
+    src/ui/components/summary_card.cpp
+    src/ui/components/summary_card.h
+    src/ui/dialogs/environment_dialog.cpp
+    src/ui/dialogs/environment_dialog.h
+    src/ui/models/catalog_filter_proxy_model.cpp
+    src/ui/models/catalog_filter_proxy_model.h
+    src/ui/models/catalog_table_model.cpp
+    src/ui/models/catalog_table_model.h
+    src/ui/views/activity_view.cpp
+    src/ui/views/activity_view.h
+    src/ui/views/authentication_view.cpp
+    src/ui/views/authentication_view.h
+    src/ui/views/catalog_view.cpp
+    src/ui/views/catalog_view.h
+    src/ui/views/changes_view.cpp
+    src/ui/views/changes_view.h
+    src/ui/views/dashboard_view.cpp
+    src/ui/views/dashboard_view.h
+    src/ui/views/draft_items_view.cpp
+    src/ui/views/draft_items_view.h
+    src/ui/views/imports_view.cpp
+    src/ui/views/imports_view.h
+    src/ui/views/product_details_view.cpp
+    src/ui/views/product_details_view.h
+    src/ui/views/settings_view.cpp
+    src/ui/views/settings_view.h
+    src/ui/views/suppliers_view.cpp
+    src/ui/views/suppliers_view.h
+
+    theme/reorder.qrc
+    "${CMAKE_CURRENT_LIST_DIR}/../../common/theme/qdarkstyle/darkstyle.qrc"
+    "${CMAKE_CURRENT_LIST_DIR}/../../common/theme/application.qrc"
+)
+
+set_target_properties(sx_reorder PROPERTIES
+    OUTPUT_NAME sx-reorder
+)
+
+target_include_directories(sx_reorder
+    PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+
+target_link_libraries(sx_reorder
+    PRIVATE
+        sx_common
+        Qt6::Network
+)

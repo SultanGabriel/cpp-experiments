@@ -1,0 +1,115 @@
+/* SX Reorder application shell and workflow prototype. */
+
+QWidget#reorderRootStack,
+QWidget#authenticationView,
+QWidget#reorderPageHost,
+QWidget#reorderPage {
+    background: #10151b;
+}
+
+QFrame#authenticationPanel,
+QFrame#reorderSummaryCard,
+QFrame#reorderNotice,
+QFrame#reorderSettingsPanel {
+    background: #171d24;
+    border: 1px solid #2a3541;
+    border-radius: 8px;
+}
+
+QFrame#authenticationPanel {
+    background: #151c23;
+    border-color: #31536d;
+}
+
+QFrame#reorderNotice {
+    background: #172431;
+    border-color: #31536d;
+}
+
+QListWidget#reorderNavigation {
+    border: 0;
+    outline: 0;
+    padding: 6px;
+}
+
+QListWidget#reorderNavigation::item {
+    border-radius: 5px;
+    padding: 9px 10px;
+}
+
+QListWidget#reorderNavigation::item:hover {
+    background: #1b2530;
+}
+
+QListWidget#reorderNavigation::item:selected {
+    background: #1b2d3c;
+    color: #8ed0ff;
+}
+
+QTableWidget#reorderDataTable {
+    gridline-color: #29343f;
+    alternate-background-color: #151d25;
+    selection-background-color: #1b2d3c;
+    selection-color: #f2f5f8;
+}
+
+QTableView#reorderCatalogTable,
+QTreeWidget#productRawFields {
+    gridline-color: #29343f;
+    alternate-background-color: #151d25;
+    selection-background-color: #1b2d3c;
+    selection-color: #f2f5f8;
+}
+
+QFrame#productDetailHero,
+QFrame#productDetailSection {
+    background: #171d24;
+    border: 1px solid #2a3541;
+    border-radius: 8px;
+}
+
+QFrame#productDetailHero {
+    background: #172431;
+    border-color: #31536d;
+}
+
+QLabel#productDetailValue {
+    color: #d7e2eb;
+}
+
+QScrollArea#productDetailsOverview {
+    background: transparent;
+    border: 0;
+}
+
+QScrollArea#productDetailsOverview::viewport {
+    background: #10151b;
+}
+
+QTabWidget#productDetailsTabs::pane {
+    border: 0;
+}
+
+QListWidget#reorderActivityList {
+    border: 0;
+    background: #11171d;
+}
+
+QLabel#reorderContextValue {
+    color: #d7e2eb;
+}
+
+QLabel#authenticationStatus {
+    color: #8ed0ff;
+    min-height: 20px;
+}
+
+QLabel#reorderInlineStatus {
+    color: #8ed0ff;
+    padding: 4px 0;
+}
+
+QWidget#reorderContextView,
+QWidget#reorderActivityPanel {
+    background: #141a20;
+}
