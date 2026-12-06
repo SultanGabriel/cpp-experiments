@@ -8,6 +8,12 @@
 #include <QHash>
 #include <QLoggingCategory>
 #include <QThread>
+#include <QMutexLocker>
+#include <QElapsedTimer>
+
+#include <cmath>
+#include <cstring>
+#include <cstddef>
 
 #ifdef SX_ENABLE_MSFS24_SIMCONNECT
 #include <Windows.h>
@@ -20,6 +26,12 @@ struct Msfs24Connection::Impl {
 #ifdef SX_ENABLE_MSFS24_SIMCONNECT
     HANDLE handle = nullptr;
     QHash<DWORD, int> catalogRequestIndexes;
+    QHash<DWORD, int> catalogDatumIndexes;
+    QElapsedTimer timingWindow;
+    qint64 dispatchUs = 0;
+    qint64 decodeUs = 0;
+    int dispatchCount = 0;
+    int decodeCount = 0;
 #endif
 };
 
@@ -30,7 +42,18 @@ enum DefinitionId : DWORD { TelemetryDefinition = 1, TitleDefinition = 2 };
 enum RequestId : DWORD { TelemetryRequest = 1, TitleRequest = 2 };
 constexpr DWORD CatalogDefinitionBase = 100;
 constexpr DWORD CatalogRequestBase = 100;
-enum EventId : DWORD { AircraftLoadedEvent = 1, CrashedEvent = 2, CrashResetEvent = 3 };
+enum EventId : DWORD {
+    AircraftLoadedEvent = 1,
+    CrashedEvent,
+    CrashResetEvent,
+    FlightLoadedEvent,
+    PositionChangedEvent,
+    PauseEx1Event,
+    SimStartEvent,
+    SimStopEvent,
+    FlightPlanActivatedEvent,
+    FlightPlanDeactivatedEvent,
+};
 
 struct TelemetryData {
     double latitude;
@@ -65,6 +88,8 @@ void CALLBACK dispatchCallback(SIMCONNECT_RECV* receive, DWORD, void* context)
 Msfs24Connection::Msfs24Connection(QObject* parent)
     : QObject(parent), m_impl(std::make_unique<Impl>())
 {
+    m_pumpTimer.setParent(this);
+    m_connectionTimeout.setParent(this);
     qRegisterMetaType<Msfs24ConnectionState>();
     qRegisterMetaType<Msfs24TelemetrySnapshot>();
     qRegisterMetaType<Msfs24AircraftIdentity>();
@@ -73,7 +98,7 @@ Msfs24Connection::Msfs24Connection(QObject* parent)
     const auto catalog = msfs24PistonEngineHealthCatalog();
     m_simVarValues.reserve(catalog.size());
     for (const auto& descriptor : catalog) {
-        m_simVarValues.push_back({descriptor, {}, Msfs24VariableStatus::Untested, 0});
+        m_simVarValues.push_back({descriptor, {}, 0.0, Msfs24VariableStatus::Untested, 0});
     }
     m_pumpTimer.setInterval(10);
     connect(&m_pumpTimer, &QTimer::timeout, this, &Msfs24Connection::pump);
@@ -86,6 +111,12 @@ Msfs24Connection::Msfs24Connection(QObject* parent)
             setState(Msfs24ConnectionState::Failed);
         }
     });
+}
+
+QVector<Msfs24SimVarValue> Msfs24Connection::simVarValues() const
+{
+    const QMutexLocker locker(&m_snapshotMutex);
+    return m_simVarValues;
 }
 
 void Msfs24Connection::requestAircraftIdentity()
@@ -113,16 +144,18 @@ bool Msfs24Connection::registerSimVarCatalog()
         return false;
     }
     const auto catalog = msfs24PistonEngineHealthCatalog();
+    const QMutexLocker snapshotLocker(&m_snapshotMutex);
     m_impl->catalogRequestIndexes.clear();
+    m_impl->catalogDatumIndexes.clear();
     for (int index = 0; index < catalog.size(); ++index) {
         const auto& descriptor = catalog.at(index);
         const auto definition = CatalogDefinitionBase + static_cast<DWORD>(index);
         const auto request = CatalogRequestBase + static_cast<DWORD>(index);
-        const auto type = descriptor.dataType == 1
-            ? SIMCONNECT_DATATYPE_INT32 : SIMCONNECT_DATATYPE_FLOAT64;
+        const DWORD datumId = 1000 + static_cast<DWORD>(index);
         const HRESULT definitionResult = SimConnect_AddToDataDefinition(
             m_impl->handle, definition, descriptor.simVarName.toUtf8().constData(),
-            descriptor.unitName.toUtf8().constData(), type);
+            descriptor.unitName.toUtf8().constData(), SIMCONNECT_DATATYPE_FLOAT64,
+            0.0f, datumId);
         if (FAILED(definitionResult)) {
             log(QStringLiteral("Catalog registration failed: %1.").arg(descriptor.simVarName));
             m_simVarValues[index].status = Msfs24VariableStatus::RequestFailed;
@@ -130,15 +163,19 @@ bool Msfs24Connection::registerSimVarCatalog()
         }
         const HRESULT requestResult = SimConnect_RequestDataOnSimObject(
             m_impl->handle, request, definition, SIMCONNECT_OBJECT_ID_USER,
-            SIMCONNECT_PERIOD_SECOND);
+            SIMCONNECT_PERIOD_SECOND, SIMCONNECT_DATA_REQUEST_FLAG_TAGGED);
         if (FAILED(requestResult)) {
             log(QStringLiteral("Catalog request failed: %1.").arg(descriptor.simVarName));
             m_simVarValues[index].status = Msfs24VariableStatus::RequestFailed;
             continue;
         }
         m_impl->catalogRequestIndexes.insert(request, index);
+        m_impl->catalogDatumIndexes.insert(datumId, index);
         log(QStringLiteral("Registered catalog group %1 (%2).")
                 .arg(descriptor.groupPath, descriptor.simVarName));
+        log(QStringLiteral("Registered SimVar %1 unit=%2 DatumID=%3 request-group=%4.")
+                .arg(descriptor.simVarName, descriptor.unitName)
+                .arg(datumId).arg(descriptor.groupPath));
     }
     emit simVarValuesUpdated();
     return true;
@@ -149,6 +186,7 @@ bool Msfs24Connection::registerSimVarCatalog()
 
 void Msfs24Connection::markSimVarsStale()
 {
+    const QMutexLocker locker(&m_snapshotMutex);
     bool changed = false;
     for (auto& value : m_simVarValues) {
         if (value.status == Msfs24VariableStatus::Available) {
@@ -163,7 +201,9 @@ void Msfs24Connection::markSimVarsStale()
 
 Msfs24Connection::~Msfs24Connection()
 {
-    disconnectFromSimulator();
+    if (QThread::currentThread() == thread()) {
+        disconnectFromSimulator();
+    }
 }
 
 qint64 Msfs24Connection::lastPacketAgeMs() const
@@ -184,10 +224,14 @@ void Msfs24Connection::connectToSimulator()
     m_aircraftIdentity = {};
     emit aircraftIdentityChanged(m_aircraftIdentity);
     m_lastPacketAtMs = -1;
+    {
+    const QMutexLocker locker(&m_snapshotMutex);
     for (auto& value : m_simVarValues) {
         value.value = {};
+        value.rawValue = 0.0;
         value.status = Msfs24VariableStatus::Untested;
         value.updatedAtMs = 0;
+    }
     }
     emit simVarValuesUpdated();
     setState(Msfs24ConnectionState::Connecting);
@@ -241,7 +285,11 @@ void Msfs24Connection::pump()
     if (!m_impl->handle) {
         return;
     }
+    if (!m_impl->timingWindow.isValid()) m_impl->timingWindow.start();
+    QElapsedTimer dispatchTimer; dispatchTimer.start();
     const HRESULT result = SimConnect_CallDispatch(m_impl->handle, dispatchCallback, this);
+    m_impl->dispatchUs += dispatchTimer.nsecsElapsed() / 1000;
+    ++m_impl->dispatchCount;
     if (FAILED(result)) {
         log(QStringLiteral("SimConnect dispatch failed (HRESULT 0x%1).")
                 .arg(static_cast<quint32>(result), 8, 16, QLatin1Char('0')));
@@ -249,6 +297,7 @@ void Msfs24Connection::pump()
     }
     bool staleChanged = false;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QMutexLocker snapshotLocker(&m_snapshotMutex);
     for (auto& value : m_simVarValues) {
         if (value.status == Msfs24VariableStatus::Available &&
             value.updatedAtMs > 0 && now - value.updatedAtMs > 3000) {
@@ -260,6 +309,14 @@ void Msfs24Connection::pump()
     }
     if (staleChanged) {
         emit simVarValuesUpdated();
+    }
+    if (m_impl->timingWindow.elapsed() >= 1000) {
+        qCInfo(sxMsfs24Log).noquote() << QStringLiteral("MSFS24 timing dispatch=%1us decode=%2us dispatches=%3 decodes=%4")
+            .arg(m_impl->dispatchCount ? m_impl->dispatchUs / m_impl->dispatchCount : 0)
+            .arg(m_impl->decodeCount ? m_impl->decodeUs / m_impl->decodeCount : 0)
+            .arg(m_impl->dispatchCount).arg(m_impl->decodeCount);
+        m_impl->timingWindow.restart(); m_impl->dispatchUs = m_impl->decodeUs = 0;
+        m_impl->dispatchCount = m_impl->decodeCount = 0;
     }
 #endif
 }
@@ -322,11 +379,28 @@ void Msfs24Connection::handleReceive(unsigned int receiveId, const void* data)
             m_impl->handle, CrashedEvent, "Crashed");
         const HRESULT crashResetResult = SimConnect_SubscribeToSystemEvent(
             m_impl->handle, CrashResetEvent, "CrashReset");
+        const struct {
+            DWORD id;
+            const char* name;
+        } lifecycleEvents[] = {
+            {FlightLoadedEvent, "FlightLoaded"},
+            {PositionChangedEvent, "PositionChanged"},
+            {PauseEx1Event, "Pause_EX1"},
+            {SimStartEvent, "SimStart"},
+            {SimStopEvent, "SimStop"},
+            {FlightPlanActivatedEvent, "FlightPlanActivated"},
+            {FlightPlanDeactivatedEvent, "FlightPlanDeactivated"},
+        };
+        bool lifecycleSetupFailed = false;
+        for (const auto& lifecycleEvent : lifecycleEvents) {
+            lifecycleSetupFailed = FAILED(SimConnect_SubscribeToSystemEvent(
+                m_impl->handle, lifecycleEvent.id, lifecycleEvent.name)) || lifecycleSetupFailed;
+        }
         const HRESULT telemetryRequest = SimConnect_RequestDataOnSimObject(
             m_impl->handle, TelemetryRequest, TelemetryDefinition, SIMCONNECT_OBJECT_ID_USER,
             SIMCONNECT_PERIOD_VISUAL_FRAME, 0, 0, 6, 0);
         const bool eventSetupFailed = FAILED(aircraftLoadedResult) || FAILED(crashedResult) ||
-                                      FAILED(crashResetResult);
+                                      FAILED(crashResetResult) || lifecycleSetupFailed;
         const bool catalogSetupFailed = !registerSimVarCatalog();
         if (FAILED(titleResult) || FAILED(telemetryRequest) || eventSetupFailed || catalogSetupFailed) {
             const HRESULT failedResult = FAILED(titleResult) ? titleResult :
@@ -362,22 +436,55 @@ void Msfs24Connection::handleReceive(unsigned int receiveId, const void* data)
             log(QStringLiteral("Active aircraft identity refreshed: %1").arg(m_snapshot.aircraftTitle));
             break;
         }
-        const auto catalogIndex = m_impl->catalogRequestIndexes.value(
-            objectData->dwRequestID, -1);
-        if (catalogIndex >= 0 && catalogIndex < m_simVarValues.size()) {
-            const auto& descriptor = m_simVarValues.at(catalogIndex).descriptor;
-            const bool firstUpdate = m_simVarValues.at(catalogIndex).status !=
-                                     Msfs24VariableStatus::Available;
-            const auto* raw = reinterpret_cast<const char*>(&objectData->dwData);
-            m_simVarValues[catalogIndex].value = descriptor.dataType == 1
-                ? QVariant(*reinterpret_cast<const qint32*>(raw))
-                : QVariant(*reinterpret_cast<const double*>(raw));
-            m_simVarValues[catalogIndex].status = Msfs24VariableStatus::Available;
-            m_simVarValues[catalogIndex].updatedAtMs = QDateTime::currentMSecsSinceEpoch();
-            if (firstUpdate) {
-                log(QStringLiteral("Catalog value available: %1.").arg(descriptor.simVarName));
+        if (m_impl->catalogRequestIndexes.contains(objectData->dwRequestID)) {
+            QElapsedTimer decodeTimer; decodeTimer.start();
+            const QMutexLocker locker(&m_snapshotMutex);
+            const auto* bytes = reinterpret_cast<const char*>(&objectData->dwData);
+            const qsizetype dataOffset = offsetof(SIMCONNECT_RECV_SIMOBJECT_DATA, dwData);
+            const qsizetype byteCount = static_cast<qsizetype>(receive->dwSize) - dataOffset;
+            qsizetype offset = 0;
+            while (offset + static_cast<qsizetype>(sizeof(DWORD) + sizeof(double)) <= byteCount) {
+                DWORD datumId = 0;
+                double rawValue = 0.0;
+                std::memcpy(&datumId, bytes + offset, sizeof(datumId));
+                std::memcpy(&rawValue, bytes + offset + sizeof(datumId), sizeof(rawValue));
+                offset += sizeof(datumId) + sizeof(rawValue);
+                const int catalogIndex = m_impl->catalogDatumIndexes.value(datumId, -1);
+                if (catalogIndex < 0 || catalogIndex >= m_simVarValues.size()) {
+                    log(QStringLiteral("Tagged catalog response contained unknown DatumID=%1.").arg(datumId));
+                    continue;
+                }
+                const auto& descriptor = m_simVarValues.at(catalogIndex).descriptor;
+                const bool firstUpdate = m_simVarValues.at(catalogIndex).status !=
+                                         Msfs24VariableStatus::Available;
+                m_simVarValues[catalogIndex].value = descriptor.dataType == 1
+                    ? QVariant(rawValue != 0.0)
+                    : (descriptor.dataType == 2
+                       ? QVariant(static_cast<qint32>(rawValue))
+                       : QVariant(rawValue));
+                m_simVarValues[catalogIndex].rawValue = rawValue;
+                const bool finite = std::isfinite(rawValue);
+                const bool underflowArtifact = finite && rawValue != 0.0 &&
+                                               std::abs(rawValue) < 1.0e-30;
+                m_simVarValues[catalogIndex].status = finite && !underflowArtifact
+                    ? Msfs24VariableStatus::Available : Msfs24VariableStatus::Unavailable;
+                m_simVarValues[catalogIndex].updatedAtMs = QDateTime::currentMSecsSinceEpoch();
+                if (firstUpdate) {
+                    log(QStringLiteral("Decoded DatumID=%1 SimVar=%2 raw=%3.")
+                            .arg(datumId).arg(descriptor.simVarName)
+                            .arg(QString::number(rawValue, 'g', 16)));
+                }
+                if (underflowArtifact) {
+                    log(QStringLiteral("Catalog value flagged unavailable as an implausible underflow artifact: %1.")
+                            .arg(descriptor.simVarName));
+                }
+                if (firstUpdate) {
+                    log(QStringLiteral("Catalog value available: %1.").arg(descriptor.simVarName));
+                }
             }
             emit simVarValuesUpdated();
+            m_impl->decodeUs += decodeTimer.nsecsElapsed() / 1000;
+            ++m_impl->decodeCount;
             break;
         }
         if (objectData->dwRequestID == TelemetryRequest) {
@@ -415,6 +522,19 @@ void Msfs24Connection::handleReceive(unsigned int receiveId, const void* data)
         } else if (event->uEventID == CrashResetEvent) {
             log(QStringLiteral("CrashReset event received."));
             requestAircraftIdentity();
+        } else {
+            const QHash<DWORD, QString> lifecycleNames = {
+                {FlightLoadedEvent, QStringLiteral("FlightLoaded")},
+                {PositionChangedEvent, QStringLiteral("PositionChanged")},
+                {PauseEx1Event, QStringLiteral("Pause_EX1")},
+                {SimStartEvent, QStringLiteral("SimStart")},
+                {SimStopEvent, QStringLiteral("SimStop")},
+                {FlightPlanActivatedEvent, QStringLiteral("FlightPlanActivated")},
+                {FlightPlanDeactivatedEvent, QStringLiteral("FlightPlanDeactivated")},
+            };
+            log(QStringLiteral("System event received: %1.")
+                    .arg(lifecycleNames.value(event->uEventID,
+                                              QStringLiteral("unknown (%1)").arg(event->uEventID))));
         }
         break;
     }

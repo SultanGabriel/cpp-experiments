@@ -12,12 +12,15 @@ class QLabel;
 class QListWidget;
 class QPushButton;
 class QTimer;
+class QThread;
+class QElapsedTimer;
 
 class Msfs24ConnectionDock final : public QWidget {
     Q_OBJECT
 
 public:
     explicit Msfs24ConnectionDock(QWidget* parent = nullptr);
+    ~Msfs24ConnectionDock() override;
     sx::msfs24::Msfs24Connection* connection() const { return m_connection; }
 
 signals:
@@ -29,6 +32,7 @@ private slots:
 
 private:
     sx::msfs24::Msfs24Connection* m_connection = nullptr;
+    QThread* m_connectionThread = nullptr;
     QLabel* m_connectionLabel = nullptr;
     QLabel* m_simulatorBuildLabel = nullptr;
     QLabel* m_aircraftLabel = nullptr;
@@ -47,4 +51,7 @@ private:
     QListWidget* m_aircraftHistory = nullptr;
     QTimer* m_refreshTimer = nullptr;
     bool m_staleWarningShown = false;
+    QElapsedTimer* m_logTiming = nullptr;
+    qint64 m_logAppendUs = 0;
+    int m_logAppendCount = 0;
 };

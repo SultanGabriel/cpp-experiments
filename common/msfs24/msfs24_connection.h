@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QMutex>
 
 #include <memory>
 
@@ -22,7 +23,7 @@ public:
     Msfs24ConnectionState state() const { return m_state; }
     Msfs24TelemetrySnapshot snapshot() const { return m_snapshot; }
     Msfs24AircraftIdentity aircraftIdentity() const { return m_aircraftIdentity; }
-    QVector<Msfs24SimVarValue> simVarValues() const { return m_simVarValues; }
+    QVector<Msfs24SimVarValue> simVarValues() const;
     bool hasSnapshot() const { return m_hasSnapshot; }
     qint64 lastPacketAgeMs() const;
     // Called synchronously by the SDK dispatch callback on the owning thread.
@@ -64,6 +65,7 @@ private:
     QVector<Msfs24SimVarValue> m_simVarValues;
     bool m_hasSnapshot = false;
     qint64 m_lastPacketAtMs = -1;
+    mutable QMutex m_snapshotMutex;
 };
 
 } // namespace sx::msfs24

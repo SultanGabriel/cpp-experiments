@@ -33,6 +33,8 @@ add_executable(sx_debug_utils
     src/ui/msfs24_connection_dock.h
     src/ui/msfs24_aircraft_state_explorer.cpp
     src/ui/msfs24_aircraft_state_explorer.h
+    src/ui/aircraft_state_model.cpp
+    src/ui/aircraft_state_model.h
     src/ui/search_dock.cpp
     src/ui/search_dock.h
     src/ui/app/main_menu_screen.cpp

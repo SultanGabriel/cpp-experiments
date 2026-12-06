@@ -57,16 +57,21 @@ struct Msfs24SimVarDescriptor {
     QString simVarName;
     QString unitName;
     // Kept SDK-independent in the public catalog model. The connection maps
-    // 0 to SIMCONNECT_DATATYPE_FLOAT64 and 1 to SIMCONNECT_DATATYPE_INT32.
+    // all entries to SIMCONNECT_DATATYPE_FLOAT64 on the wire, then converts
+    // 1 to bool and 2 to enum after decoding the raw value.
     int dataType = 0;
     Msfs24CatalogSource source = Msfs24CatalogSource::Official;
     bool indexed = false;
     bool damageRelated = false;
+    QString aircraftVersionTested = QStringLiteral("Generic MSFS24 SDK coverage");
+    qint64 validationAtMs = 0;
+    QString notes;
 };
 
 struct Msfs24SimVarValue {
     Msfs24SimVarDescriptor descriptor;
     QVariant value;
+    double rawValue = 0.0;
     Msfs24VariableStatus status = Msfs24VariableStatus::Untested;
     qint64 updatedAtMs = 0;
 };

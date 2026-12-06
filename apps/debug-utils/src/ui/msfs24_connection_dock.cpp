@@ -3,19 +3,26 @@
 #include <msfs24/msfs24_connection.h>
 
 #include <QDateTime>
+#include <QDebug>
+#include <QElapsedTimer>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
 #include <QTimer>
+#include <QThread>
 #include <QVBoxLayout>
 
 using sx::msfs24::Msfs24ConnectionState;
 
 Msfs24ConnectionDock::Msfs24ConnectionDock(QWidget* parent)
-    : QWidget(parent), m_connection(new sx::msfs24::Msfs24Connection(this))
+    : QWidget(parent), m_connection(new sx::msfs24::Msfs24Connection), m_connectionThread(new QThread(this))
 {
+    m_logTiming = new QElapsedTimer;
+    m_logTiming->start();
+    m_connection->moveToThread(m_connectionThread);
+    m_connectionThread->start();
     setObjectName(QStringLiteral("msfs24ConnectionDock"));
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(8, 8, 8, 8);
@@ -97,6 +104,7 @@ Msfs24ConnectionDock::Msfs24ConnectionDock(QWidget* parent)
     root->addWidget(m_aircraftHistory);
     m_eventLog = new QListWidget(this);
     m_eventLog->setObjectName(QStringLiteral("msfs24EventLog"));
+    m_eventLog->setUniformItemSizes(true);
     root->addWidget(m_eventLog, 1);
 
     connect(connectButton, &QPushButton::clicked,
@@ -142,6 +150,18 @@ Msfs24ConnectionDock::Msfs24ConnectionDock(QWidget* parent)
             this, &Msfs24ConnectionDock::refreshDiagnostics);
     m_refreshTimer->start();
     refreshDiagnostics();
+}
+
+Msfs24ConnectionDock::~Msfs24ConnectionDock()
+{
+    if (!m_connectionThread) return;
+    QMetaObject::invokeMethod(m_connection, "disconnectFromSimulator", Qt::BlockingQueuedConnection);
+    m_connectionThread->quit();
+    m_connectionThread->wait();
+    delete m_connection;
+    m_connection = nullptr;
+    delete m_logTiming;
+    m_logTiming = nullptr;
 }
 
 void Msfs24ConnectionDock::refreshDiagnostics()
@@ -195,8 +215,21 @@ void Msfs24ConnectionDock::refreshDiagnostics()
 
 void Msfs24ConnectionDock::appendLog(const QString& message)
 {
+    QElapsedTimer appendTimer;
+    appendTimer.start();
     m_eventLog->addItem(QStringLiteral("%1  %2")
                             .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")),
                                  message));
     m_eventLog->scrollToBottom();
+    while (m_eventLog->count() > 300) {
+        delete m_eventLog->takeItem(0);
+    }
+    m_logAppendUs += appendTimer.nsecsElapsed() / 1000;
+    ++m_logAppendCount;
+    if (m_logTiming->elapsed() >= 1000) {
+        qInfo().noquote() << QStringLiteral("MSFS24 timing protocol_append=%1us appends=%2")
+            .arg(m_logAppendCount ? m_logAppendUs / m_logAppendCount : 0)
+            .arg(m_logAppendCount);
+        m_logTiming->restart(); m_logAppendUs = 0; m_logAppendCount = 0;
+    }
 }
