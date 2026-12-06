@@ -46,6 +46,34 @@ option(SX_BUILD_GAME "Build the new game application" OFF)
 option(SX_BUILD_DASHBOARD "Build the SX Dashboard application" ON)
 option(SX_BUILD_REORDER "Build the SX Reorder application" ON)
 
+option(SX_BUILD_OPENGL_FIRST_STEPS "Build the OpenGL learning app" OFF)
+
+option(SX_ENABLE_MSFS24_SIMCONNECT "Enable the MSFS 2024 SimConnect client" OFF)
+set(MSFS24_SDK_ROOT "" CACHE PATH "Root of the installed MSFS 2024 SDK")
+
+if (SX_ENABLE_MSFS24_SIMCONNECT)
+  if (NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR
+      "SX_ENABLE_MSFS24_SIMCONNECT requires a 64-bit Windows build (out-of-process x64 client).")
+  endif()
+  if (NOT MSFS24_SDK_ROOT)
+    message(FATAL_ERROR
+      "SX_ENABLE_MSFS24_SIMCONNECT is ON, but MSFS24_SDK_ROOT is empty. "
+      "Set it to the installed MSFS 2024 SDK root.")
+  endif()
+  set(_sx_msfs24_sdk_dir "${MSFS24_SDK_ROOT}/SimConnect SDK")
+  if (NOT EXISTS "${_sx_msfs24_sdk_dir}/include/SimConnect.h")
+    message(FATAL_ERROR
+      "MSFS 2024 SimConnect header not found: ${_sx_msfs24_sdk_dir}/include/SimConnect.h. "
+      "Check MSFS24_SDK_ROOT.")
+  endif()
+  if (NOT EXISTS "${_sx_msfs24_sdk_dir}/lib/SimConnect.lib")
+    message(FATAL_ERROR
+      "MSFS 2024 x64 import library not found: ${_sx_msfs24_sdk_dir}/lib/SimConnect.lib. "
+      "Install the x64 SimConnect SDK library or check MSFS24_SDK_ROOT.")
+  endif()
+endif()
+
 add_subdirectory(common)
 
 if (SX_BUILD_DEBUG_UTILS)
@@ -62,4 +90,8 @@ endif()
 
 if (SX_BUILD_REORDER)
   add_subdirectory(apps/sx-reorder)
+endif()
+
+if (SX_BUILD_OPENGL_FIRST_STEPS)
+  add_subdirectory(apps/opengl-first-steps)
 endif()

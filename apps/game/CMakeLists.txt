@@ -1,5 +1,7 @@
 add_executable(sx_game
     src/game_main.cpp
+    src/game_logging_categories.cpp
+    src/game_logging_categories.h
     src/models/new_save_draft.h
     src/ui/app/game_window.cpp
     src/ui/app/game_window.h

@@ -3,6 +3,8 @@ find_package(Qt6 REQUIRED COMPONENTS OpenGL OpenGLWidgets)
 add_executable(sx_debug_utils
     src/sx-world-sphere.cpp
     src/sx-world-sphere.h
+    src/debug_logging_categories.cpp
+    src/debug_logging_categories.h
     src/window_main.cpp
     src/window_main.h
 
@@ -27,6 +29,10 @@ add_executable(sx_debug_utils
     src/ui/feature_details_dock.h
     src/ui/flight_plan_dock.cpp
     src/ui/flight_plan_dock.h
+    src/ui/msfs24_connection_dock.cpp
+    src/ui/msfs24_connection_dock.h
+    src/ui/msfs24_aircraft_state_explorer.cpp
+    src/ui/msfs24_aircraft_state_explorer.h
     src/ui/search_dock.cpp
     src/ui/search_dock.h
     src/ui/app/main_menu_screen.cpp
@@ -98,6 +104,7 @@ target_include_directories(sx_debug_utils
 target_link_libraries(sx_debug_utils
     PRIVATE
         sx_common
+        sx_msfs24
         Qt6::OpenGL
         Qt6::OpenGLWidgets
 )
@@ -113,3 +120,11 @@ add_custom_command(TARGET sx_debug_utils POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/data/little_navmap_msfs24.sqlite"
         "$<TARGET_FILE_DIR:sx_debug_utils>/little_navmap_msfs24.sqlite"
 )
+
+if (SX_ENABLE_MSFS24_SIMCONNECT)
+    add_custom_command(TARGET sx_debug_utils POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${MSFS24_SDK_ROOT}/SimConnect SDK/lib/SimConnect.dll"
+            "$<TARGET_FILE_DIR:sx_debug_utils>/SimConnect.dll"
+    )
+endif()

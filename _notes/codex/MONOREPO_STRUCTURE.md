@@ -5,6 +5,7 @@ The repository root remains `sx-world-sphere` and now coordinates multiple appli
 ```text
 apps/debug-utils/   Existing application: globe, tools, templates, and World Builder
 apps/game/          New game application, initially minimal
+apps/sx-reorder/    Pane-oriented application shell with shared navigation state
 common/             Reusable domain, database bridge, UI components, and theme assets
 _notes/             Project and Codex notes
 scripts/            Python and other maintenance/import tooling

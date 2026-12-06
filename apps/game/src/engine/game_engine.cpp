@@ -4,6 +4,8 @@
 
 #include "game_engine.h"
 
+#include "../game_logging_categories.h"
+
 #include <logging/logging_categories.h>
 #include "engine/engine_definitions.h"
 

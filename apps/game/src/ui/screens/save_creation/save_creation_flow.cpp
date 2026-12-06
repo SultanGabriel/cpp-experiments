@@ -1,5 +1,7 @@
 #include "save_creation_flow.h"
 
+#include "../../../game_logging_categories.h"
+
 #include "ui/components/company_profile_editor.h"
 #include "ui/components/player_profile_editor.h"
 #include "ui/components/airport_selector.h"

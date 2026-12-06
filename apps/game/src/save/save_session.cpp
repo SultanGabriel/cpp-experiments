@@ -1,5 +1,7 @@
 #include "save_session.h"
 
+#include "../game_logging_categories.h"
+
 #include "logging/logging_categories.h"
 #include "save_database.h"
 #include "save_repository.h"

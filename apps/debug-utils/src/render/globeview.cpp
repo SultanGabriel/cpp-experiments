@@ -5,6 +5,7 @@
 #include <QImage>
 #include <QDebug>
 #include <QQuaternion>
+#include <QSizePolicy>
 
 #include "sx-textures.h"
 
@@ -13,7 +14,10 @@ GlobeView::GlobeView(QWidget* parent)
 {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
-    setMinimumSize(600,600);
+    // Keep the globe usable when the surrounding debug docks are open. The
+    // workspace can reduce it to the compact 200x200 diagnostic footprint.
+    setMinimumSize(200, 200);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
 GlobeView::~GlobeView() {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="QtSettings">
-    <option name="myCurrentProfile" value="Debug-Visual Studio" />
+    <option name="myCurrentProfile" value="sx-win" />
     <option name="mySettingsPerProfile">
       <map>
         <entry key="Debug-Visual Studio">
@@ -12,7 +12,7 @@
             </PerProfileState>
           </value>
         </entry>
-        <entry key="release - clean-release">
+        <entry key="sx-game-linux">
           <value>
             <PerProfileState>
               <option name="myQmlPath" value="C:/Qt/6.12.0/msvc2022_64/qml" />
@@ -20,7 +20,7 @@
             </PerProfileState>
           </value>
         </entry>
-        <entry key="sx-game-linux">
+        <entry key="sx-win">
           <value>
             <PerProfileState>
               <option name="myQmlPath" value="C:/Qt/6.12.0/msvc2022_64/qml" />

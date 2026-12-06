@@ -2,6 +2,7 @@
 //
 
 #include "sx-world-sphere.h"
+#include "debug_logging_categories.h"
 #include "window_main.h"
 
 #include <logging/logging.h>
@@ -52,6 +53,7 @@ int main(int argc, char* argv[]) {
     a.setApplicationVersion(SX_GIT_VERSION);
     SxLogging::initialize("debug-utils");
     qCInfo(sxAppLog) << "Starting debug-utils version" << SX_GIT_VERSION;
+    qCDebug(sxDebugLog) << "MSFS24 Lab logging is available through sx.msfs24.";
 
     applyDarkStyle(a);
 

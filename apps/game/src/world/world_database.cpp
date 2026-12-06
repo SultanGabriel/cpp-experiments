@@ -1,5 +1,7 @@
 #include "world_database.h"
 
+#include "../game_logging_categories.h"
+
 #include "database/sqlite_database.h"
 #include "logging/logging_categories.h"
 

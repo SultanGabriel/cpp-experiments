@@ -1,5 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Sql)
 
+add_subdirectory(msfs24)
+
 add_library(sx_common STATIC
     database/sqlite_database.cpp
     database/sqlite_database.h

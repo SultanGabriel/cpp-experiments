@@ -14,7 +14,9 @@
         "SX_BUILD_DEBUG_UTILS": "ON",
         "SX_BUILD_GAME": "ON",
         "SX_BUILD_DASHBOARD": "ON",
-        "SX_BUILD_REORDER": "ON"
+        "SX_BUILD_REORDER": "ON",
+        "SX_BUILD_OPENGL_FIRST_STEPS": "ON",
+        "SX_ENABLE_MSFS24_SIMCONNECT": "ON"
       }
     },
     {
@@ -30,7 +32,9 @@
         "SX_BUILD_DEBUG_UTILS": "ON",
         "SX_BUILD_GAME": "ON",
         "SX_BUILD_DASHBOARD": "ON",
-        "SX_BUILD_REORDER": "ON"
+        "SX_BUILD_REORDER": "ON",
+        "SX_BUILD_OPENGL_FIRST_STEPS": "OFF",
+        "SX_ENABLE_MSFS24_SIMCONNECT": "ON"
       }
     }
   ],

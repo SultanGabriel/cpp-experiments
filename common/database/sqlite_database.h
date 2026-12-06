@@ -10,6 +10,9 @@ public:
         ReadWriteCreate
     };
 
+    // The connection name must be unique among live Qt SQL connections in
+    // this process. The wrapper is thread-affine through Qt SQL: use it only
+    // from the thread that created it.
     explicit SqliteDatabase(QString connectionName);
     ~SqliteDatabase();
 
@@ -19,9 +22,14 @@ public:
     bool open(const QString& path,
               OpenMode mode,
               QString* error = nullptr);
+    // Before close(), callers must destroy QSqlQuery objects and release
+    // copied QSqlDatabase handles obtained from database(). close() closes
+    // and removes the named Qt connection.
     void close();
 
     bool isOpen() const;
+    // Returns a Qt handle that refers to this connection; it is not an
+    // independent database lifetime.
     QSqlDatabase database() const;
     QString lastError() const;
 
