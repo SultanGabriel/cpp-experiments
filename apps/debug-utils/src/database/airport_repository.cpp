@@ -6,6 +6,8 @@
 #include <QDebug>
 #include <QSqlError>
 #include <QSet>
+#include <QtMath>
+#include <cmath>
 
 namespace {
 
@@ -227,6 +229,44 @@ QVector<Airport> AirportRepository::findByIdentifiers(const QStringList& identif
     }
 
     return airports;
+}
+
+AirportNearestResult AirportRepository::findNearest(double latitudeDegrees, double longitudeDegrees,
+                                                    double maxDistanceNm, QString* error)
+{
+    AirportNearestResult result;
+    if (!std::isfinite(latitudeDegrees) || !std::isfinite(longitudeDegrees) || maxDistanceNm <= 0.0) return result;
+    constexpr double earthNm = 3440.065;
+    const double latRadius = maxDistanceNm / 60.0;
+    const double minLat = qMax(-90.0, latitudeDegrees - latRadius);
+    const double maxLat = qMin(90.0, latitudeDegrees + latRadius);
+    const double lonRadius = qMin(180.0, maxDistanceNm / (60.0 * qMax(0.1, std::cos(qDegreesToRadians(latitudeDegrees)))));
+    const double minLon = longitudeDegrees - lonRadius;
+    const double maxLon = longitudeDegrees + lonRadius;
+    QSqlQuery query(m_db);
+    QString lonClause = (minLon < -180.0 || maxLon > 180.0)
+        ? QStringLiteral("(lonx >= :minLon OR lonx <= :maxLon)")
+        : QStringLiteral("lonx BETWEEN :minLon AND :maxLon");
+    query.prepare(QStringLiteral("SELECT %1 FROM airport WHERE is_closed = 0 AND laty BETWEEN :minLat AND :maxLat AND %2")
+                  .arg(QString::fromLatin1(airportSelectColumns()), lonClause));
+    query.bindValue(QStringLiteral(":minLat"), minLat); query.bindValue(QStringLiteral(":maxLat"), maxLat);
+    query.bindValue(QStringLiteral(":minLon"), std::fmod(minLon + 540.0, 360.0) - 180.0);
+    query.bindValue(QStringLiteral(":maxLon"), std::fmod(maxLon + 540.0, 360.0) - 180.0);
+    if (!query.exec()) { if (error) *error = query.lastError().text(); return result; }
+    const double lat1 = qDegreesToRadians(latitudeDegrees), lon1 = qDegreesToRadians(longitudeDegrees);
+    while (query.next()) {
+        const Airport airport = mapRow(query);
+        const double lat2 = qDegreesToRadians(airport.lat), lon2 = qDegreesToRadians(airport.lon);
+        const double dlat = lat2 - lat1, dlon = lon2 - lon1;
+        const double a = std::sin(dlat / 2) * std::sin(dlat / 2) + std::cos(lat1) * std::cos(lat2) * std::sin(dlon / 2) * std::sin(dlon / 2);
+        const double distance = earthNm * 2.0 * std::atan2(std::sqrt(a), std::sqrt(1.0 - a));
+        if (!result.found || distance < result.distanceNm) {
+            result.found = true; result.airport = airport; result.distanceNm = distance;
+            result.bearingDegrees = std::fmod(qRadiansToDegrees(std::atan2(std::sin(dlon) * std::cos(lat2), std::cos(lat1) * std::sin(lat2) - std::sin(lat1) * std::cos(lat2) * std::cos(dlon))) + 360.0, 360.0);
+        }
+    }
+    if (result.found && result.distanceNm > maxDistanceNm) result = {};
+    return result;
 }
 
 QStringList AirportRepository::distinctAirportLocations(QString* error) const

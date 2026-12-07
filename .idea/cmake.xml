@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CMakeSharedSettings">
+    <configurations>
+      <configuration PROFILE_NAME="Debug-Visual Studio" ENABLED="true" CONFIG_NAME="Debug" TOOLCHAIN_NAME="Visual Studio" GENERATION_OPTIONS="-DSX_ENABLE_MSFS24_SIMCONNECT:BOOL=ON -DMSFS24_SDK_ROOT:PATH=&quot;C:/MSFS 2024 SDK&quot; -DSX_BUILD_GAME:BOOL=ON -DSX_BUILD_DEBUG_UTILS:BOOL=ON -DSX_BUILD_REORDER:BOOL=OFF">
+        <ADDITIONAL_GENERATION_ENVIRONMENT>
+          <envs>
+            <env name="MSFS24_SDK_ROOT" value="C:MSFS 2024 SDK" />
+            <env name="SX_ENABLE_MSFS24_SIMCONNECT" value="ON" />
+          </envs>
+        </ADDITIONAL_GENERATION_ENVIRONMENT>
+      </configuration>
+    </configurations>
+  </component>
+</project>

@@ -36,6 +36,7 @@ public slots:
     // Idempotently stops dispatching, closes the SDK handle, and clears the
     // last snapshot. No game or persistent state is touched.
     void disconnectFromSimulator();
+    void requestCatalogRefresh();
 
 signals:
     void stateChanged(sx::msfs24::Msfs24ConnectionState state);
@@ -43,6 +44,7 @@ signals:
     void aircraftIdentityChanged(const sx::msfs24::Msfs24AircraftIdentity& identity);
     void simVarValuesUpdated();
     void telemetryUpdated(const sx::msfs24::Msfs24TelemetrySnapshot& snapshot);
+    void catalogRefreshCompleted(bool success);
     void eventLogged(const QString& message);
 
 private slots:

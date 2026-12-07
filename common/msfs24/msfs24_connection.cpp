@@ -32,6 +32,8 @@ struct Msfs24Connection::Impl {
     qint64 decodeUs = 0;
     int dispatchCount = 0;
     int decodeCount = 0;
+    int catalogRefreshPending = 0;
+    bool catalogRefreshActive = false;
 #endif
 };
 
@@ -134,6 +136,25 @@ void Msfs24Connection::requestAircraftIdentity()
     } else {
         log(QStringLiteral("Requested active aircraft identity."));
     }
+#endif
+}
+
+void Msfs24Connection::requestCatalogRefresh()
+{
+#ifdef SX_ENABLE_MSFS24_SIMCONNECT
+    if (!m_impl->handle || m_impl->catalogRequestIndexes.isEmpty()) { emit catalogRefreshCompleted(false); return; }
+    m_impl->catalogRefreshActive = true;
+    m_impl->catalogRefreshPending = m_impl->catalogRequestIndexes.size();
+    for (auto it = m_impl->catalogRequestIndexes.cbegin(); it != m_impl->catalogRequestIndexes.cend(); ++it) {
+        const HRESULT result = SimConnect_RequestDataOnSimObject(m_impl->handle, it.key(),
+            CatalogDefinitionBase + static_cast<DWORD>(it.value()), SIMCONNECT_OBJECT_ID_USER,
+            SIMCONNECT_PERIOD_ONCE, SIMCONNECT_DATA_REQUEST_FLAG_TAGGED);
+        if (FAILED(result) && --m_impl->catalogRefreshPending <= 0) {
+            m_impl->catalogRefreshActive = false; emit catalogRefreshCompleted(false); return;
+        }
+    }
+#else
+    emit catalogRefreshCompleted(false);
 #endif
 }
 
@@ -483,6 +504,10 @@ void Msfs24Connection::handleReceive(unsigned int receiveId, const void* data)
                 }
             }
             emit simVarValuesUpdated();
+            if (m_impl->catalogRefreshActive && --m_impl->catalogRefreshPending <= 0) {
+                m_impl->catalogRefreshActive = false;
+                emit catalogRefreshCompleted(true);
+            }
             m_impl->decodeUs += decodeTimer.nsecsElapsed() / 1000;
             ++m_impl->decodeCount;
             break;

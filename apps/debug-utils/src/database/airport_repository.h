@@ -31,6 +31,12 @@ struct AirportPage {
     QVector<Airport> airports;
     int totalCount = 0;
 };
+struct AirportNearestResult {
+    Airport airport;
+    double distanceNm = 0.0;
+    double bearingDegrees = 0.0;
+    bool found = false;
+};
 
 class AirportRepository {
 public:
@@ -39,6 +45,8 @@ public:
     QVector<Airport> majorAirports(int limit = 3000);
     QVector<Airport> findByIdentifiers(const QStringList& identifiers,
                                        QString* error = nullptr);
+    AirportNearestResult findNearest(double latitudeDegrees, double longitudeDegrees,
+                                     double maxDistanceNm, QString* error = nullptr);
     QStringList distinctAirportLocations(QString* error = nullptr) const;
     AirportPage queryPage(const AirportQuery& query, QString* error = nullptr);
     // FIXME QVector<Airport> search(const QString& text, int limit = 50);

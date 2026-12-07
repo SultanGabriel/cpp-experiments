@@ -42,7 +42,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 
 option(SX_BUILD_DEBUG_UTILS "Build the existing debug utility application" OFF)
-option(SX_BUILD_GAME "Build the new game application" OFF)
+option(SX_BUILD_GAME "Build the new game application" ON)
 option(SX_BUILD_DASHBOARD "Build the SX Dashboard application" ON)
 option(SX_BUILD_REORDER "Build the SX Reorder application" ON)
 

@@ -79,6 +79,8 @@ add_executable(sx_debug_utils
 
     src/database/airport_repository.cpp
     src/database/airport_repository.h
+    src/database/airport_context_resolver.cpp
+    src/database/airport_context_resolver.h
     src/database/lnm_database.cpp
     src/database/lnm_database.h
     src/database/overlay_data_service.cpp
