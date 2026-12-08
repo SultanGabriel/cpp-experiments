@@ -52,6 +52,7 @@ add_executable(sx_game
         src/application/GameController.h
         src/application/game_controller.cpp
         src/application/game_controller.h
+
 )
 
 set_target_properties(sx_game PROPERTIES

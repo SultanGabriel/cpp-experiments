@@ -5,9 +5,8 @@
 #include "game_controller.h"
 
 
-
-void GameController::setup() {
-
+void GameController::setup()
+{
 }
 
 // void GameController::setup() {

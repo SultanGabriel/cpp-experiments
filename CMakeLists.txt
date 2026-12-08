@@ -43,12 +43,16 @@ set(CMAKE_AUTORCC ON)
 
 option(SX_BUILD_DEBUG_UTILS "Build the existing debug utility application" OFF)
 option(SX_BUILD_GAME "Build the new game application" ON)
+option(SX_BUILD_GAME_TWO "Build the terminal-first game application" OFF)
+
 option(SX_BUILD_DASHBOARD "Build the SX Dashboard application" ON)
 option(SX_BUILD_REORDER "Build the SX Reorder application" ON)
 
 option(SX_BUILD_OPENGL_FIRST_STEPS "Build the OpenGL learning app" OFF)
 
 option(SX_ENABLE_MSFS24_SIMCONNECT "Enable the MSFS 2024 SimConnect client" OFF)
+
+
 set(MSFS24_SDK_ROOT "" CACHE PATH "Root of the installed MSFS 2024 SDK")
 
 if (SX_ENABLE_MSFS24_SIMCONNECT)
@@ -82,6 +86,10 @@ endif()
 
 if (SX_BUILD_GAME)
   add_subdirectory(apps/game)
+endif()
+
+if (SX_BUILD_GAME_TWO)
+  add_subdirectory(apps/game-two)
 endif()
 
 if (SX_BUILD_DASHBOARD)

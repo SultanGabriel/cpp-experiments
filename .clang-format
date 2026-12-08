@@ -1,0 +1,16 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 80
+
+BreakBeforeBraces: Attach
+
+BinPackArguments: false
+AllowAllArgumentsOnNextLine: false
+BinPackParameters: "false"
+AlignAfterOpenBracket: false
+
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+
+AllowShortFunctionsOnASingleLine: Empty

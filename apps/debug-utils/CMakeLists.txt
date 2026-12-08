@@ -91,9 +91,13 @@ add_executable(sx_debug_utils
     src/db/nav_repository.h
     src/db/runway_repository.cpp
     src/db/runway_repository.h
+    src/render/tile_debug_renderer.cpp
+    src/render/tile_debug_renderer.h
+    src/render/tile_types.h
 
     "${CMAKE_CURRENT_LIST_DIR}/../../common/theme/qdarkstyle/darkstyle.qrc"
     "${CMAKE_CURRENT_LIST_DIR}/../../common/theme/application.qrc"
+        src/render/tile_selector.cpp
 )
 
 set_target_properties(sx_debug_utils PROPERTIES
